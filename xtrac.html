@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Extraction Monitor — or-extract</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg-deep:#080c14;--bg-primary:#0b1120;--bg-surface:#111a2e;--bg-card:#162038;
+  --border:#253555;--border-active:#3a5580;--text-primary:#d8e4f0;--text-secondary:#5a7a9a;--text-muted:#3a5070;
+  --success:#00e676;--success-bg:rgba(0,230,118,0.08);--error:#ff5252;--error-bg:rgba(255,82,82,0.08);
+  --warning:#ffab00;--warning-bg:rgba(255,171,0,0.08);--info:#00bcd4;--info-bg:rgba(0,188,212,0.08);
+  --accent:#4fc3f7;--accent-bg:rgba(79,195,247,0.08);--purple:#b388ff;--purple-bg:rgba(179,136,255,0.08);
+  --orange:#ff9100;--orange-bg:rgba(255,145,0,0.08);
+  --font-mono:'JetBrains Mono','Fira Code',monospace;--font-ui:'Inter',-apple-system,sans-serif;
+  --radius:6px;--radius-lg:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font-ui);background:var(--bg-deep);color:var(--text-primary);font-size:13px;line-height:1.5;overflow-x:hidden;min-height:100vh}
+body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(rgba(79,195,247,0.012)1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,0.012)1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;max-width:1600px;margin:0 auto;padding:16px 20px}
+
+.header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.header-left{display:flex;align-items:center;gap:12px}
+.header-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 8px var(--success);animation:pulse-dot 2s infinite}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+.header-title{font-family:var(--font-mono);font-size:14px;font-weight:700;letter-spacing:.5px}
+.header-sub{font-size:11px;color:var(--text-secondary);font-family:var(--font-mono)}
+.header-right{display:flex;gap:16px;font-family:var(--font-mono);font-size:11px;flex-wrap:wrap}
+.header-stat{display:flex;flex-direction:column;align-items:flex-end}
+.header-stat-label{color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+.header-stat-value{font-weight:700;font-size:14px}
+.stat-ok{color:var(--success)}.stat-err{color:var(--error)}.stat-warn{color:var(--warning)}.stat-info{color:var(--info)}
+
+.metrics-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.metric-card{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.metric-card:hover{border-color:var(--border-active)}
+.metric-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono)}
+.metric-value{font-size:20px;font-weight:700;font-family:var(--font-mono)}
+.metric-sub{font-size:10px;color:var(--text-secondary);font-family:var(--font-mono)}
+
+/* Upload area */
+.upload-area{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;flex-wrap:wrap}
+.upload-zone{flex:1;min-width:250px;border:2px dashed var(--border);border-radius:var(--radius);padding:16px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+.upload-zone:hover{border-color:var(--accent);background:var(--accent-bg)}
+.upload-zone.dragover{border-color:var(--accent);background:rgba(79,195,247,.12)}
+.upload-zone input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.upload-icon{font-size:24px;color:var(--text-muted);margin-bottom:4px}
+.upload-text{font-size:11px;color:var(--text-secondary);font-family:var(--font-mono)}
+.upload-text strong{color:var(--accent)}
+.upload-status{font-size:11px;font-family:var(--font-mono);color:var(--text-muted);min-width:150px;text-align:right}
+.upload-status.loaded{color:var(--success)}
+
+/* Endpoint tabs */
+.endpoint-tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.endpoint-tab{padding:6px 14px;border-radius:var(--radius);font-family:var(--font-mono);font-size:11px;cursor:pointer;border:1px solid var(--border);background:var(--bg-card);color:var(--text-secondary);transition:all .2s;white-space:nowrap}
+.endpoint-tab:hover{border-color:var(--border-active);color:var(--text-primary)}
+.endpoint-tab.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.endpoint-tab .tab-count{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:3px;font-size:9px;background:var(--bg-deep);color:var(--text-muted)}
+.endpoint-tab.active .tab-count{background:rgba(79,195,247,.15);color:var(--accent)}
+
+/* Filter Bar */
+.filter-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;flex-wrap:wrap}
+.filter-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono);margin-right:2px}
+.filter-select,.filter-input{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-primary);font-family:var(--font-mono);font-size:12px;padding:5px 10px;outline:none;transition:border-color .2s}
+.filter-select:focus,.filter-input:focus{border-color:var(--accent)}
+.filter-select option{background:var(--bg-card);color:var(--text-primary)}
+.filter-input{width:200px}
+.filter-btn{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;padding:5px 12px;cursor:pointer;transition:all .2s}
+.filter-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.filter-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.filter-sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+
+/* Main Grid */
+.main-grid{display:grid;grid-template-columns:1fr 340px;gap:12px}
+@media(max-width:1100px){.main-grid{grid-template-columns:1fr}}
+
+/* Table */
+.table-wrap{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.table-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px;color:var(--text-muted)}
+.table-header span{font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+.table-scroll{overflow-x:auto;max-height:560px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:11px}
+th{position:sticky;top:0;background:var(--bg-card);color:var(--text-secondary);font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;transition:color .2s}
+th:hover{color:var(--accent)}
+th .sort-arrow{margin-left:4px;font-size:9px}
+th.col-endpoint{color:var(--accent)}
+td{padding:5px 10px;border-bottom:1px solid rgba(37,53,85,.4);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+tr{transition:background .15s;cursor:pointer}
+tr:hover{background:rgba(79,195,247,.03)}
+tr.expanded{background:rgba(79,195,247,.05)}
+tr.row-err{background:rgba(255,82,82,.03)}
+tr.row-err:hover{background:rgba(255,82,82,.06)}
+tr.row-warn{background:rgba(255,171,0,.03)}
+tr.row-warn:hover{background:rgba(255,171,0,.06)}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:9px;font-weight:600;font-family:var(--font-mono)}
+.badge-ok{background:var(--success-bg);color:var(--success);border:1px solid rgba(0,230,118,.2)}
+.badge-err{background:var(--error-bg);color:var(--error);border:1px solid rgba(255,82,82,.2)}
+.badge-warn{background:var(--warning-bg);color:var(--warning);border:1px solid rgba(255,171,0,.2)}
+.badge-model{background:var(--info-bg);color:var(--info);border:1px solid rgba(0,188,212,.2)}
+.badge-model-ling{background:var(--warning-bg);color:var(--warning);border:1px solid rgba(255,171,0,.2)}
+.badge-model-perp{background:var(--purple-bg);color:var(--purple);border:1px solid rgba(179,136,255,.2)}
+.badge-schema-c{background:var(--accent-bg);color:var(--accent);border:1px solid rgba(79,195,247,.2)}
+.badge-schema-b{background:var(--purple-bg);color:var(--purple);border:1px solid rgba(179,136,255,.2)}
+.badge-schema-ohio{background:var(--orange-bg);color:var(--orange);border:1px solid rgba(255,145,0,.2)}
+.hit-rate{font-weight:700}.hit-high{color:var(--success)}.hit-mid{color:var(--warning)}.hit-low{color:var(--error)}
+.editable{cursor:text;border-bottom:1px dashed transparent;transition:border-color .2s}
+.editable:hover{border-bottom-color:var(--border-active)}
+.editable:focus{outline:none;border-bottom-color:var(--accent);background:rgba(79,195,247,.05)}
+.err-msg{color:var(--error);font-size:10px;max-width:300px;overflow:hidden;text-overflow:ellipsis;cursor:help}
+
+/* Detail Row */
+.detail-row td{padding:0;background:var(--bg-card);border-bottom:1px solid var(--border)}
+.detail-content{padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:11px}
+.detail-section{display:flex;flex-direction:column;gap:6px}
+.detail-section-title{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono)}
+.detail-json{background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--radius);padding:10px;font-family:var(--font-mono);font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;max-height:200px;overflow-y:auto;color:var(--text-secondary)}
+.detail-error{color:var(--error);font-family:var(--font-mono);font-size:11px;line-height:1.5}
+.detail-field{display:flex;gap:8px;padding:2px 0;font-size:11px}
+.detail-field .fk{color:var(--text-muted);min-width:120px}
+.detail-field .fv{color:var(--text-primary)}
+.detail-field .fv.null{color:var(--text-muted);font-style:italic}
+
+/* Side Panel */
+.side-panel{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.panel-header{padding:10px 14px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between}
+.panel-body{padding:12px 14px}
+
+.comp-table{width:100%;font-family:var(--font-mono);font-size:11px;border-collapse:collapse}
+.comp-table th{font-size:9px;padding:5px 8px}
+.comp-table td{padding:5px 8px;font-size:11px}
+.comp-delta-pos{color:var(--success)}.comp-delta-neg{color:var(--error)}.comp-delta-neut{color:var(--text-muted)}
+
+/* Accuracy Bars */
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.bar-label{font-size:10px;font-family:var(--font-mono);color:var(--text-secondary);min-width:100px}
+.bar-track{flex:1;height:6px;background:var(--bg-deep);border-radius:3px;overflow:hidden}
+.bar-fill{height:100%;border-radius:3px;transition:width .4s ease}
+.bar-fill.ok{background:var(--success)}.bar-fill.err{background:var(--error)}.bar-fill.warn{background:var(--warning)}.bar-fill.info{background:var(--info)}
+.bar-pct{font-size:10px;font-family:var(--font-mono);color:var(--text-primary);min-width:36px;text-align:right}
+
+/* Pattern Cards */
+.pattern-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:8px;transition:border-color .2s}
+.pattern-card:hover{border-color:var(--accent)}
+.pattern-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.pattern-card-title{font-size:11px;font-weight:600;font-family:var(--font-mono);color:var(--accent)}
+.pattern-card-badge{font-size:9px;font-family:var(--font-mono);padding:2px 6px;border-radius:3px}
+.pattern-card-body{font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);line-height:1.6}
+.pattern-card-body .pk{color:var(--text-muted)}
+.pattern-card-body .pv{color:var(--text-primary)}
+.pattern-card-actions{display:flex;gap:6px;margin-top:8px}
+.pattern-card-actions button{font-family:var(--font-mono);font-size:10px;padding:3px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:3px;color:var(--text-secondary);cursor:pointer;transition:all .2s}
+.pattern-card-actions button:hover{border-color:var(--accent);color:var(--accent)}
+.pattern-card-actions button.copy-btn:hover{border-color:var(--success);color:var(--success)}
+.pattern-tag{display:inline-block;padding:1px 5px;border-radius:2px;font-size:9px;margin-right:3px;font-family:var(--font-mono)}
+.pattern-tag.ok{background:var(--success-bg);color:var(--success)}
+.pattern-tag.err{background:var(--error-bg);color:var(--error)}
+.pattern-tag.warn{background:var(--warning-bg);color:var(--warning)}
+.pattern-tag.info{background:var(--info-bg);color:var(--info)}
+
+/* Session */
+.session-row{display:flex;gap:6px;margin-top:8px}
+.session-input{flex:1;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-primary);font-family:var(--font-mono);font-size:11px;padding:5px 10px;outline:none}
+.session-input:focus{border-color:var(--accent)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg-deep)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border-active)}
+
+@media(max-width:768px){
+  .header{flex-direction:column;gap:8px;align-items:flex-start}
+  .header-right{width:100%;justify-content:space-between}
+  .metrics-bar{grid-template-columns:repeat(2,1fr)}
+  .filter-input{width:140px}
+  .detail-content{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="header">
+  <div class="header-left">
+    <div class="header-dot"></div>
+    <div>
+      <div class="header-title">EXTRACTION MONITOR</div>
+      <div class="header-sub">or-extract — endpoint-level analysis</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-stat"><span class="header-stat-label">Total</span><span class="header-stat-value" id="hdr-total">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">OK</span><span class="header-stat-value stat-ok" id="hdr-ok">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">ERR</span><span class="header-stat-value stat-err" id="hdr-err">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">Avg Lat</span><span class="header-stat-value stat-info" id="hdr-lat">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">Avg Cost</span><span class="header-stat-value stat-warn" id="hdr-cost">—</span></div>
+  </div>
+</header>
+
+<!-- Upload Area -->
+<div class="upload-area">
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept=".json,.csv,.tsv,.txt">
+    <div class="upload-icon">📂</div>
+    <div class="upload-text"><strong>Drop JSON/CSV</strong> or click to upload extraction log</div>
+    <div class="upload-text" style="margin-top:4px;font-size:10px">Supports JSON arrays or CSV with headers: timestamp,backend,model,schema_flavor,target_tokens,position,measured_input_tokens,fields_total,fields_hit,extracted,cost,latency_s,truncated,passes,ok,status,error</div>
+  </div>
+  <div class="upload-status" id="upload-status">No data loaded</div>
+</div>
+
+<!-- Metrics -->
+<div class="metrics-bar">
+  <div class="metric-card"><span class="metric-label">Success Rate</span><span class="metric-value stat-ok" id="m-success">—</span><span class="metric-sub" id="m-success-sub"></span></div>
+  <div class="metric-card"><span class="metric-label">Avg Fields Hit</span><span class="metric-value stat-info" id="m-fields">—</span><span class="metric-sub" id="m-fields-sub"></span></div>
+  <div class="metric-card"><span class="metric-label">Avg Latency</span><span class="metric-value" id="m-latency">—</span><span class="metric-sub">sec</span></div>
+  <div class="metric-card"><span class="metric-label">Avg Cost</span><span class="metric-value stat-warn" id="m-cost">—</span><span class="metric-sub">USD</span></div>
+  <div class="metric-card"><span class="metric-label">Avg Input Tok</span><span class="metric-value" id="m-tokens">—</span><span class="metric-sub">measured</span></div>
+  <div class="metric-card"><span class="metric-label">Error Rate</span><span class="metric-value stat-err" id="m-error">—</span><span class="metric-sub" id="m-error-sub"></span></div>
+</div>
+
+<!-- Endpoint Tabs -->
+<div class="endpoint-tabs" id="endpoint-tabs"></div>
+
+<!-- Filter Bar -->
+<div class="filter-bar">
+  <span class="filter-label">Model</span>
+  <select class="filter-select" id="f-model"><option value="all">All</option></select>
+  <span class="filter-label">Schema</span>
+  <select class="filter-select" id="f-schema"><option value="all">All</option></select>
+  <span class="filter-label">Status</span>
+  <select class="filter-select" id="f-status"><option value="all">All</option><option value="200">200 OK</option><option value="400">400 Error</option></select>
+  <div class="filter-sep"></div>
+  <span class="filter-label">Search</span>
+  <input class="filter-input" id="f-search" placeholder="timestamp, model, error...">
+  <div class="filter-sep"></div>
+  <button class="filter-btn" id="btn-save">Save Session</button>
+  <button class="filter-btn" id="btn-load">Load</button>
+  <button class="filter-btn" id="btn-clear">Clear</button>
+</div>
+
+<!-- Main Grid -->
+<div class="main-grid">
+  <div class="table-wrap">
+    <div class="table-header">
+      <span>Extraction Log — <span id="row-count">0</span> entries</span>
+      <span>Click row to expand · Click header to sort · Click endpoint tab to filter</span>
+    </div>
+    <div class="table-scroll">
+      <table><thead><tr>
+        <th data-sort="timestamp">Timestamp <span class="sort-arrow">↕</span></th>
+        <th data-sort="endpoint" class="col-endpoint">Endpoint <span class="sort-arrow">↕</span></th>
+        <th data-sort="backend">Backend <span class="sort-arrow">↕</span></th>
+        <th data-sort="model">Model <span class="sort-arrow">↕</span></th>
+        <th data-sort="schema_flavor">Schema <span class="sort-arrow">↕</span></th>
+        <th data-sort="target_tokens">Target <span class="sort-arrow">↕</span></th>
+        <th data-sort="measured_input_tokens">Input <span class="sort-arrow">↕</span></th>
+        <th data-sort="fields_hit">Hit <span class="sort-arrow">↕</span></th>
+        <th data-sort="cost">Cost <span class="sort-arrow">↕</span></th>
+        <th data-sort="latency_s">Latency <span class="sort-arrow">↕</span></th>
+        <th data-sort="status">Status <span class="sort-arrow">↕</span></th>
+      </tr></thead><tbody id="log-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <!-- Model Diff -->
+    <div class="panel">
+      <div class="panel-header">Model Diff</div>
+      <div class="panel-body" id="model-diff"></div>
+    </div>
+    <!-- Schema Diff -->
+    <div class="panel">
+      <div class="panel-header">Schema Diff</div>
+      <div class="panel-body" id="schema-diff"></div>
+    </div>
+    <!-- Accuracy -->
+    <div class="panel">
+      <div class="panel-header">Accuracy Metrics</div>
+      <div class="panel-body" id="accuracy-bars"></div>
+    </div>
+    <!-- Success Patterns -->
+    <div class="panel">
+      <div class="panel-header">Success Patterns (Reusable)</div>
+      <div class="panel-body" id="pattern-list"></div>
+    </div>
+    <!-- Session -->
+    <div class="panel">
+      <div class="panel-header">Session Pattern</div>
+      <div class="panel-body">
+        <div class="session-row">
+          <input class="session-input" id="session-name" placeholder="session name...">
+          <button class="filter-btn" id="btn-save-session">Save</button>
+        </div>
+        <select class="filter-select" id="session-list" style="width:100%;margin-top:6px"><option value="">— saved sessions —</option></select>
+        <div class="session-row" style="margin-top:6px">
+          <button class="filter-btn" id="btn-load-session">Load</button>
+          <button class="filter-btn" id="btn-del-session">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+var logs=[];
+var sortCol='timestamp',sortDir=1,expandedRows=new Set(),filters={model:'all',schema:'all',status:'all',search:'',endpoint:'all'};
+
+// ─── Helpers ───
+function esc(s){if(s===null||s===undefined)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function fmtNum(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);if(v<0.001)return v.toExponential(2);if(v<1)return v.toFixed(4);if(v<100)return v.toFixed(2);return v.toLocaleString('en-US',{maximumFractionDigits:2})}
+function fmtCost(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);return '$'+v.toFixed(6)}
+function fmtLat(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);return v.toFixed(2)+'s'}
+
+// ─── Parse CSV line ───
+function parseCSVLine(line){
+  var result=[];var current='';var inQuotes=false;
+  for(var i=0;i<line.length;i++){
+    var ch=line[i];
+    if(inQuotes){
+      if(ch==='"'&&line[i+1]==='"'){current+='"';i++}
+      else if(ch==='"'){inQuotes=false}
+      else{current+=ch}
+    }else{
+      if(ch==='"'){inQuotes=true}
+      else if(ch===','){result.push(current.trim());current=''}
+      else{current+=ch}
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+// ─── Load Data ───
+function loadData(data){
+  logs=[];
+  if(Array.isArray(data)){
+    data.forEach(function(row){
+      if(row.timestamp)logs.push(row);
+    });
+  }else if(typeof data==='string'){
+    var lines=data.trim().split('\n');
+    if(lines.length<2)return;
+    var headers=parseCSVLine(lines[0]);
+    for(var i=1;i<lines.length;i++){
+      if(!lines[i].trim())continue;
+      var vals=parseCSVLine(lines[i]);
+      var row={};
+      headers.forEach(function(h,idx){row[h]=vals[idx]||''});
+      if(row.timestamp)logs.push(row);
+    }
+  }
+  // Normalize types
+  logs.forEach(function(r){
+    r.target_tokens=parseInt(r.target_tokens)||0;
+    r.measured_input_tokens=parseInt(r.measured_input_tokens)||0;
+    r.fields_total=parseInt(r.fields_total)||0;
+    r.fields_hit=parseInt(r.fields_hit)||0;
+    r.cost=parseFloat(r.cost)||0;
+    r.latency_s=parseFloat(r.latency_s)||0;
+    r.ok=r.ok===true||r.ok==='True'||r.ok==='true';
+    r.status=parseInt(r.status)||0;
+  });
+  // Build endpoint field
+  logs.forEach(function(r){
+    r.endpoint=r.model+' / '+r.schema_flavor;
+  });
+  refreshAll();
+}
+
+// ─── Filtered & Sorted ───
+function getFiltered(){
+  return logs.filter(function(r){
+    if(filters.model!=='all'&&r.model!==filters.model)return false;
+    if(filters.schema!=='all'&&r.schema_flavor!==filters.schema)return false;
+    if(filters.status!=='all'&&String(r.status)!==filters.status)return false;
+    if(filters.endpoint!=='all'&&r.endpoint!==filters.endpoint)return false;
+    if(filters.search){
+      var q=filters.search.toLowerCase();
+      var hay=JSON.stringify(r).toLowerCase();
+      if(hay.indexOf(q)===-1)return false;
+    }
+    return true;
+  });
+}
+
+function getSorted(data){
+  var col=sortCol,dir=sortDir;
+  return data.slice().sort(function(a,b){
+    var va=a[col],vb=b[col];
+    if(va===null||va===undefined)va='';
+    if(vb===null||vb===undefined)vb='';
+    if(typeof va==='number'&&typeof vb==='number')return(va-vb)*dir;
+    return String(va).localeCompare(String(vb))*dir;
+  });
+}
+
+// ─── Render Table ───
+function renderTable(){
+  var data=getSorted(getFiltered());
+  var tbody=document.getElementById('log-tbody');
+  document.getElementById('row-count').textContent=data.length;
+  var html='';
+  for(var i=0;i<data.length;i++){
+    var r=data[i];
+    var key=r.timestamp+'_'+r.model+'_'+r.schema_flavor+'_'+r.target_tokens+'_'+i;
+    var hitPct=r.fields_total>0?Math.round(r.fields_hit/r.fields_total*100):0;
+    var hitClass=hitPct>=80?'hit-high':hitPct>=50?'hit-mid':'hit-low';
+    var statusBadge=r.ok?'<span class="badge badge-ok">200</span>':'<span class="badge badge-err">'+r.status+'</span>';
+    var modelBadge=r.model.indexOf('lingdt')===0?'<span class="badge badge-model-ling">lingdt</span>':r.model.indexOf('perplexity')===0?'<span class="badge badge-model-perp">perplexity</span>':'<span class="badge badge-model">scaledown</span>';
+    var schemaBadge=r.schema_flavor.indexOf('ohio')>=0?'<span class="badge badge-schema-ohio">'+esc(r.schema_flavor)+'</span>':r.schema_flavor==='contract'?'<span class="badge badge-schema-c">contract</span>':'<span class="badge badge-schema-b">billing</span>';
+    var isExpanded=expandedRows.has(key);
+    var rowClass=r.ok?'':'row-err';
+    if(!r.ok&&r.error_message&&r.error_message.indexOf('does not exist')===-1&&r.error_message.indexOf('Invalid option')===-1&&r.error_message.indexOf('not served')===-1)rowClass='row-warn';
+    html+='<tr data-key="'+esc(key)+'" class="'+(isExpanded?'expanded ':'')+rowClass+'">';
+    html+='<td>'+esc(r.timestamp)+'</td>';
+    html+='<td style="font-size:10px">'+esc(r.model)+'</td>';
+    html+='<td>'+esc(r.backend)+'</td>';
+    html+='<td>'+modelBadge+'</td>';
+    html+='<td>'+schemaBadge+'</td>';
+    html+='<td class="editable" data-field="target_tokens" data-key="'+esc(key)+'">'+fmtNum(r.target_tokens)+'</td>';
+    html+='<td class="editable" data-field="measured_input_tokens" data-key="'+esc(key)+'">'+fmtNum(r.measured_input_tokens)+'</td>';
+    html+='<td class="hit-rate '+hitClass+'">'+r.fields_hit+'/'+r.fields_total+' ('+hitPct+'%)</td>';
+    html+='<td class="editable" data-field="cost" data-key="'+esc(key)+'">'+fmtCost(r.cost)+'</td>';
+    html+='<td class="editable" data-field="latency_s" data-key="'+esc(key)+'">'+fmtLat(r.latency_s)+'</td>';
+    html+='<td>'+statusBadge+'</td>';
+    html+='</tr>';
+    if(isExpanded){
+      html+='<tr class="detail-row"><td colspan="11"><div class="detail-content">';
+      html+='<div class="detail-section"><div class="detail-section-title">Extracted Data</div><div class="detail-json">'+esc(r.extracted||'{}')+'</div></div>';
+      if(r.error_message){
+        html+='<div class="detail-section"><div class="detail-section-title">Error</div><div class="detail-error">Code: '+esc(r.error_code||'—')+'<br>'+esc(r.error_message)+'</div></div>';
+      }else{
+        html+='<div class="detail-section"><div class="detail-section-title">Fields</div><div>Total: '+r.fields_total+' · Hit: '+r.fields_hit+' · Passed: '+(r.passes?'✓':'✗')+'</div></div>';
+      }
+      html+='<div class="detail-section"><div class="detail-section-title">Meta</div><div>Truncated: '+(r.truncated?'Yes':'No')+'<br>Position: '+(r.position||'—')+'<br>Backend: '+esc(r.backend)+'</div></div>';
+      html+='</div></td></tr>';
+    }
+  }
+  tbody.innerHTML=html;
+}
+
+// ─── Render Metrics ───
+function renderMetrics(){
+  var data=getFiltered();
+  var total=data.length;
+  var okCount=data.filter(function(r){return r.ok}).length;
+  var errCount=total-okCount;
+  var latSum=0,latN=0,costSum=0,costN=0,tokSum=0,tokN=0,hitSum=0,hitN=0;
+  for(var i=0;i<data.length;i++){
+    var r=data[i];
+    if(r.latency_s!==''&&r.latency_s!=null){var lv=parseFloat(r.latency_s);if(!isNaN(lv)){latSum+=lv;latN++}}
+    if(r.cost!==''&&r.cost!=null){var cv=parseFloat(r.cost);if(!isNaN(cv)){costSum+=cv;costN++}}
+    if(r.measured_input_tokens!==''&&r.measured_input_tokens!=null){var tv=parseFloat(r.measured_input_tokens);if(!isNaN(tv)){tokSum+=tv;tokN++}}
+    if(r.fields_total>0){hitSum+=r.fields_hit;hitN+=r.fields_total}
+  }
+  var avgLat=latN>0?(latSum/latN):0;
+  var avgCost=costN>0?(costSum/costN):0;
+  var avgTok=tokN>0?(tokSum/tokN):0;
+  var hitRate=hitN>0?(hitSum/hitN*100):0;
+  var successRate=total>0?(okCount/total*100):0;
+
+  document.getElementById('hdr-total').textContent=total;
+  document.getElementById('hdr-ok').textContent=okCount;
+  document.getElementById('hdr-err').textContent=errCount;
+  document.getElementById('hdr-lat').textContent=fmtLat(avgLat);
+  document.getElementById('hdr-cost').textContent=fmtCost(avgCost);
+
+  document.getElementById('m-success').textContent=successRate.toFixed(1)+'%';
+  document.getElementById('m-success-sub').textContent=okCount+' of '+total;
+  document.getElementById('m-fields').textContent=hitRate.toFixed(1)+'%';
+  document.getElementById('m-fields-sub').textContent=hitSum+'/'+hitN;
+  document.getElementById('m-latency').textContent=fmtLat(avgLat);
+  document.getElementById('m-cost').textContent=fmtCost(avgCost);
+  document.getElementById('m-tokens').textContent=fmtNum(avgTok);
+  document.getElementById('m-error').textContent=errCount>0?(errCount/total*100).toFixed(1)+'%':'0%';
+  document.getElementById('m-error-sub').textContent=errCount+' errors';
+}
+
+// ─── Model Diff ───
+function renderModelDiff(){
+  var models=[];
+  var seen={};
+  logs.forEach(function(r){if(!seen[r.model]){seen[r.model]=true;models.push(r.model)}});
+  if(models.length<2){document.getElementById('model-diff').innerHTML='<div style="font-size:11px;color:var(--text-muted)">Need 2+ models for comparison</div>';return}
+  var html='<table class="comp-table"><thead><tr><th>Metric</th>';
+  models.forEach(function(m){html+='<th>'+esc(m.split('/')[0])+'</th>'});
+  html+='</tr></thead><tbody>';
+  var metrics=['total','ok','rate','avgLat','avgCost','avgHit'];
+  var labels=['Calls','Success','Rate','Avg Lat','Avg Cost','Avg Hit%'];
+  metrics.forEach(function(m,mi){
+    html+='<tr><td>'+labels[mi]+'</td>';
+    var vals=[];
+    models.forEach(function(model){
+      var subset=logs.filter(function(r){return r.model===model});
+      var ok=subset.filter(function(r){return r.ok}).length;
+      var total=subset.length;
+      var latSum=0,latN=0,costSum=0,costN=0,hitSum=0,hitN=0;
+      subset.forEach(function(r){
+        if(r.latency_s!==''&&r.latency_s!=null){var v=parseFloat(r.latency_s);if(!isNaN(v))latSum+=v;latN++}
+        if(r.cost!==''&&r.cost!=null){var c=parseFloat(r.cost);if(!isNaN(c))costSum+=c;costN++}
+        if(r.fields_total>0){hitSum+=r.fields_hit;hitN+=r.fields_total}
+      });
+      var val;
+      if(m==='total')val=total;
+      else if(m==='ok')val=ok;
+      else if(m==='rate')val=total>0?(ok/total*100).toFixed(1)+'%':'—';
+      else if(m==='avgLat')val=latN>0?fmtLat(latSum/latN):'—';
+      else if(m==='avgCost')val=costN>0?fmtCost(costSum/costN):'—';
+      else if(m==='avgHit')val=hitN>0?(hitSum/hitN*100).toFixed(1)+'%':'—';
+      vals.push(val);
+    });
+    vals.forEach(function(v){html+='<td>'+v+'</td>'});
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('model-diff').innerHTML=html;
+}
+
+// ─── Schema Diff ───
+function renderSchemaDiff(){
+  var schemas=[];
+  var seen={};
+  logs.forEach(function(r){if(!seen[r.schema_flavor]){seen[r.schema_flavor]=true;schemas.push(r.schema_flavor)}});
+  if(schemas.length<2){document.getElementById('schema-diff').innerHTML='<div style="font-size:11px;color:var(--text-muted)">Need 2+ schemas for comparison</div>';return}
+  var html='<table class="comp-table"><thead><tr><th>Metric</th>';
+  schemas.forEach(function(s){html+='<th>'+esc(s)+'</th>'});
+  html+='</tr></thead><tbody>';
+  var metrics=['total','ok','rate','hitRate','avgLat'];
+  var labels=['Calls','Success','Rate','Hit%','Avg Lat'];
+  metrics.forEach(function(m,mi){
+    html+='<tr><td>'+labels[mi]+'</td>';
+    var vals=[];
+    schemas.forEach(function(schema){
+      var subset=logs.filter(function(r){return r.schema_flavor===schema});
+      var ok=subset.filter(function(r){return r.ok}).length;
+      var total=subset.length;
+      var hitSum=0,hitN=0,latSum=0,latN=0;
+      subset.forEach(function(r){
+        if(r.fields_total>0){hitSum+=r.fields_hit;hitN+=r.fields_total}
+        if(r.latency_s!==''&&r.latency_s!=null){var v=parseFloat(r.latency_s);if(!isNaN(v)){latSum+=v;latN++}}
+      });
+      var val;
+      if(m==='total')val=total;
+      else if(m==='ok')val=ok;
+      else if(m==='rate')val=total>0?(ok/total*100).toFixed(1)+'%':'—';
+      else if(m==='hitRate')val=hitN>0?(hitSum/hitN*100).toFixed(1)+'%':'—';
+      else if(m==='avgLat')val=latN>0?fmtLat(latSum/latN):'—';
+      vals.push(val);
+    });
+    vals.forEach(function(v){html+='<td>'+v+'</td>'});
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  document.getElementById('schema-diff').innerHTML=html;
+}
+
+// ─── Accuracy Bars ───
+function renderAccuracy(){
+  var el=document.getElementById('accuracy-bars');
+  var models=[];
+  var seen={};
+  logs.forEach(function(r){if(!seen[r.model]){seen[r.model]=true;models.push(r.model)}});
+  var html='';
+  models.forEach(function(model){
+    var subset=logs.filter(function(r){return r.model===model});
+    var ok=subset.filter(function(r){return r.ok}).length;
+    var rate=subset.length>0?ok/subset.length*100:0;
+    var label=model.split('/')[0];
+    var cls=rate>=80?'ok':rate>=50?'warn':'err';
+    html+='<div class="bar-row"><span class="bar-label">'+esc(label)+'</span><div class="bar-track"><div class="bar-fill '+cls+'" style="width:'+rate+'%"></div></div><span class="bar-pct">'+rate.toFixed(1)+'%</span></div>';
+  });
+  var allOk=logs.filter(function(r){return r.ok}).length;
+  var allRate=logs.length>0?allOk/logs.length*100:0;
+  var allCls=allRate>=80?'ok':allRate>=50?'warn':'err';
+  html+='<div class="bar-row" style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px"><span class="bar-label">Overall</span><div class="bar-track"><div class="bar-fill '+allCls+'" style="width:'+allRate+'%"></div></div><span class="bar-pct">'+allRate.toFixed(1)+'%</span></div>';
+  el.innerHTML=html;
+}
+
+// ─── Success Patterns ───
+function renderPatterns(){
+  var el=document.getElementById('pattern-list');
+  var successes=logs.filter(function(r){return r.ok});
+  if(successes.length===0){el.innerHTML='<div style="font-size:11px;color:var(--text-muted)">No successful entries to extract patterns from</div>';return}
+
+  var groups={};
+  successes.forEach(function(r){
+    var key=r.model+'||'+r.schema_flavor;
+    if(!groups[key])groups[key]=[];
+    groups[key].push(r);
+  });
+
+  var html='';
+  Object.keys(groups).forEach(function(key){
+    var group=groups[key];
+    var parts=key.split('||');
+    var model=parts[0],schema=parts[1];
+
+    var tokCounts={};
+    var latSum=0,latN=0,costSum=0,costN=0;
+    group.forEach(function(r){
+      tokCounts[r.target_tokens]=(tokCounts[r.target_tokens]||0)+1;
+      if(r.latency_s!==''&&r.latency_s!=null){var v=parseFloat(r.latency_s);if(!isNaN(v)){latSum+=v;latN++}}
+      if(r.cost!==''&&r.cost!=null){var c=parseFloat(r.cost);if(!isNaN(c)){costSum+=c;costN++}}
+    });
+
+    var sortedToks=Object.keys(tokCounts).sort(function(a,b){return tokCounts[b]-tokCounts[a]});
+    var topTok=sortedToks[0];
+    var topCount=tokCounts[topTok];
+
+    html+='<div class="pattern-card">';
+    html+='<div class="pattern-card-header">';
+    html+='<span class="pattern-card-title">'+esc(model)+' / '+esc(schema)+'</span>';
+    html+='<span class="pattern-card-badge badge-ok">'+group.length+' successes</span>';
+    html+='</div>';
+    html+='<div class="pattern-card-body">';
+    html+='<span class="pk">target_tokens:</span> <span class="pv">'+topTok+'</span> <span style="color:var(--text-muted)">('+topCount+'/'+group.length+')</span><br>';
+    html+='<span class="pk">avg_latency:</span> <span class="pv">'+fmtLat(latN>0?latSum/latN:0)+'</span><br>';
+    html+='<span class="pk">avg_cost:</span> <span class="pv">'+fmtCost(costN>0?costSum/costN:0)+'</span>';
+    html+='</div>';
+    html+='<div class="pattern-card-actions">';
+    html+='<button class="copy-btn" data-action="copy" data-json=\''+JSON.stringify({model:model,schema_flavor:schema,target_tokens:parseInt(topTok)}).replace(/'/g,"&#39;")+'\'>Copy Config</button>';
+    html+='</div>';
+    html+='</div>';
+  });
+
+  // Error patterns
+  var errors=logs.filter(function(r){return !r.ok});
+  var errorGroups={};
+  errors.forEach(function(r){
+    var key=r.error_message||'unknown error';
+    if(!errorGroups[key])errorGroups[key]=[];
+    errorGroups[key].push(r);
+  });
+
+  if(Object.keys(errorGroups).length>0){
+    html+='<div style="margin-top:12px;font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono)">Error Patterns (avoid these)</div>';
+    Object.keys(errorGroups).forEach(function(msg){
+      var group=errorGroups[msg];
+      var shortMsg=msg.length>80?msg.substring(0,80)+'...':msg;
+      html+='<div class="pattern-card" style="border-left:3px solid var(--error)">';
+      html+='<div class="pattern-card-header">';
+      html+='<span class="pattern-card-title" style="color:var(--error)">Error Pattern</span>';
+      html+='<span class="pattern-card-badge badge-err">'+group.length+'×</span>';
+      html+='</div>';
+      html+='<div class="pattern-card-body">'+esc(shortMsg)+'</div>';
+      html+='<div class="pattern-card-actions">';
+      html+='<button class="copy-btn" data-action="copy-error" data-msg="'+esc(msg).replace(/"/g,'&quot;')+'">Copy Error</button>';
+      html+='</div>';
+      html+='</div>';
+    });
+  }
+
+  el.innerHTML=html;
+
+  // Bind copy buttons
+  el.querySelectorAll('.copy-btn').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var action=btn.getAttribute('data-action');
+      if(action==='copy'){
+        var json=btn.getAttribute('data-json');
+        navigator.clipboard.writeText(json).then(function(){btn.textContent='Copied!';setTimeout(function(){btn.textContent='Copy Config'},1500)}).catch(function(){btn.textContent='Failed'});
+      }else if(action==='copy-error'){
+        var msg=btn.getAttribute('data-msg');
+        navigator.clipboard.writeText(msg).then(function(){btn.textContent='Copied!';setTimeout(function(){btn.textContent='Copy Error'},1500)}).catch(function(){btn.textContent='Failed'});
+      }
+    });
+  });
+}
+
+// ─── Endpoint Tabs ───
+function renderEndpointTabs(){
+  var endpoints={};
+  logs.forEach(function(r){
+    var ep=r.model+' / '+r.schema_flavor;
+    if(!endpoints[ep])endpoints[ep]={total:0,ok:0};
+    endpoints[ep].total++;
+    if(r.ok)endpoints[ep].ok++;
+  });
+
+  var el=document.getElementById('endpoint-tabs');
+  var html='<div class="endpoint-tab '+(filters.endpoint==='all'?'active':'')+'" data-endpoint="all">All <span class="tab-count">'+logs.length+'</span></div>';
+  Object.keys(endpoints).sort().forEach(function(ep){
+    var d=endpoints[ep];
+    html+='<div class="endpoint-tab '+(filters.endpoint===ep?'active':'')+'" data-endpoint="'+esc(ep)+'">'+esc(ep.split('/')[0])+' / '+esc(ep.split(' / ')[1])+' <span class="tab-count">'+d.total+' ('+d.ok+')</span></div>';
+  });
+  el.innerHTML=html;
+
+  el.querySelectorAll('.endpoint-tab').forEach(function(tab){
+    tab.addEventListener('click',function(){
+      filters.endpoint=tab.getAttribute('data-endpoint');
+      renderEndpointTabs();
+      refreshTable();
+    });
+  });
+}
+
+// ─── Refresh All ───
+function refreshAll(){
+  renderEndpointTabs();
+  populateFilterDropdowns();
+  renderTable();
+  renderMetrics();
+  renderModelDiff();
+  renderSchemaDiff();
+  renderAccuracy();
+  renderPatterns();
+}
+
+function refreshTable(){
+  renderTable();
+  renderMetrics();
+}
+
+function populateFilterDropdowns(){
+  var models=[];var seenM={};
+  var schemas=[];var seenS={};
+  logs.forEach(function(r){
+    if(!seenM[r.model]){seenM[r.model]=true;models.push(r.model)}
+    if(!seenS[r.schema_flavor]){seenS[r.schema_flavor]=true;schemas.push(r.schema_flavor)}
+  });
+  var modelSel=document.getElementById('f-model');
+  var currentModel=modelSel.value;
+  modelSel.innerHTML='<option value="all">All</option>';
+  models.sort().forEach(function(m){modelSel.innerHTML+='<option value="'+esc(m)+'">'+esc(m)+'</option>'});
+  modelSel.value=currentModel;
+
+  var schemaSel=document.getElementById('f-schema');
+  var currentSchema=schemaSel.value;
+  schemaSel.innerHTML='<option value="all">All</option>';
+  schemas.sort().forEach(function(s){schemaSel.innerHTML+='<option value="'+esc(s)+'">'+esc(s)+'</option>'});
+  schemaSel.value=currentSchema;
+}
+
+// ─── Session Storage ───
+function saveSession(){
+  var name=document.getElementById('session-name').value.trim();
+  if(!name){alert('Enter a session name');return}
+  var data={filters:filters,logOrder:logs.map(function(r){return r.timestamp})};
+  try{
+    var sessions=JSON.parse(localStorage.getItem('extraction_sessions')||'{}');
+    sessions[name]=data;
+    localStorage.setItem('extraction_sessions',JSON.stringify(sessions));
+    refreshSessionList();
+  }catch(e){console.error('Save failed',e)}
+}
+function loadSession(){
+  var name=document.getElementById('session-list').value;
+  if(!name)return;
+  try{
+    var sessions=JSON.parse(localStorage.getItem('extraction_sessions')||'{}');
+    var data=sessions[name];
+    if(data){
+      filters=data.filters||filters;
+      document.getElementById('f-model').value=filters.model||'all';
+      document.getElementById('f-schema').value=filters.schema||'all';
+      document.getElementById('f-status').value=filters.status||'all';
+      document.getElementById('f-search').value=filters.search||'';
+      filters.endpoint='all';
+      refreshAll();
+    }
+  }catch(e){console.error('Load failed',e)}
+}
+function deleteSession(){
+  var name=document.getElementById('session-list').value;
+  if(!name)return;
+  try{
+    var sessions=JSON.parse(localStorage.getItem('extraction_sessions')||'{}');
+    delete sessions[name];
+    localStorage.setItem('extraction_sessions',JSON.stringify(sessions));
+    refreshSessionList();
+  }catch(e){console.error('Delete failed',e)}
+}
+function refreshSessionList(){
+  var sel=document.getElementById('session-list');
+  var current=sel.value;
+  sel.innerHTML='<option value="">— saved sessions —</option>';
+  try{
+    var sessions=JSON.parse(localStorage.getItem('extraction_sessions')||'{}');
+    Object.keys(sessions).forEach(function(k){
+      var opt=document.createElement('option');
+      opt.value=k;opt.textContent=k;
+      sel.appendChild(opt);
+    });
+  }catch(e){}
+  sel.value=current;
+}
+
+// ─── Event Bindings ───
+function bindEvents(){
+  document.getElementById('f-model').addEventListener('change',function(e){filters.model=e.target.value;refreshTable()});
+  document.getElementById('f-schema').addEventListener('change',function(e){filters.schema=e.target.value;refreshTable()});
+  document.getElementById('f-status').addEventListener('change',function(e){filters.status=e.target.value;refreshTable()});
+  document.getElementById('f-search').addEventListener('input',function(e){filters.search=e.target.value;refreshTable()});
+
+  document.querySelectorAll('th[data-sort]').forEach(function(th){
+    th.addEventListener('click',function(){
+      var col=th.getAttribute('data-sort');
+      if(sortCol===col)sortDir*=-1;else{sortCol=col;sortDir=1}
+      refreshTable();
+    });
+  });
+
+  document.getElementById('log-tbody').addEventListener('click',function(e){
+    var tr=e.target.closest('tr');
+    if(!tr)return;
+    var key=tr.getAttribute('data-key');
+    if(!key)return;
+    if(expandedRows.has(key))expandedRows.delete(key);else expandedRows.add(key);
+    renderTable();
+  });
+
+  document.getElementById('log-tbody').addEventListener('blur',function(e){
+    if(!e.target.classList.contains('editable'))return;
+    var field=e.target.getAttribute('data-field');
+    var key=e.target.getAttribute('data-key');
+    var val=e.target.textContent.trim();
+    for(var i=0;i<logs.length;i++){
+      if(logs[i].timestamp+'_'+logs[i].model+'_'+logs[i].schema_flavor+'_'+logs[i].target_tokens+'_'+i===key){
+        if(field==='target_tokens')logs[i].target_tokens=parseInt(val)||0;
+        if(field==='measured_input_tokens')logs[i].measured_input_tokens=parseInt(val)||0;
+        if(field==='cost')logs[i].cost=parseFloat(val)||0;
+        if(field==='latency_s')logs[i].latency_s=parseFloat(val)||0;
+        break;
+      }
+    }
+    refreshTable();
+  },true);
+
+  document.getElementById('btn-save').addEventListener('click',saveSession);
+  document.getElementById('btn-load').addEventListener('click',loadSession);
+  document.getElementById('btn-clear').addEventListener('click',function(){
+    filters={model:'all',schema:'all',status:'all',search:'',endpoint:'all'};
+    document.getElementById('f-model').value='all';
+    document.getElementById('f-schema').value='all';
+    document.getElementById('f-status').value='all';
+    document.getElementById('f-search').value='';
+    refreshAll();
+  });
+  document.getElementById('btn-save-session').addEventListener('click',saveSession);
+  document.getElementById('btn-load-session').addEventListener('click',loadSession);
+  document.getElementById('btn-del-session').addEventListener('click',deleteSession);
+
+  // File upload
+  var zone=document.getElementById('upload-zone');
+  var input=document.getElementById('file-input');
+  var status=document.getElementById('upload-status');
+
+  input.addEventListener('change',function(e){
+    var file=e.target.files[0];
+    if(!file)return;
+    loadFile(file);
+  });
+
+  zone.addEventListener('dragover',function(e){e.preventDefault();zone.classList.add('dragover')});
+  zone.addEventListener('dragleave',function(){zone.classList.remove('dragover')});
+  zone.addEventListener('drop',function(e){
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    var file=e.dataTransfer.files[0];
+    if(file)loadFile(file);
+  });
+
+  function loadFile(file){
+    status.textContent='Loading '+file.name+'...';
+    status.className='upload-status';
+    var reader=new FileReader();
+    reader.onload=function(e){
+      try{
+        var content=e.target.result;
+        // Try JSON first
+        if(file.name.endsWith('.json')||content.trim().startsWith('[')||content.trim().startsWith('{')){
+          var data=JSON.parse(content);
+          if(!Array.isArray(data))data=[data];
+          loadData(data);
+          status.textContent='Loaded '+data.length+' entries from JSON';
+        }else{
+          // Treat as CSV
+          loadData(content);
+          status.textContent='Loaded '+logs.length+' entries from CSV';
+        }
+        status.className='upload-status loaded';
+      }catch(err){
+        status.textContent='Error: '+err.message;
+        status.className='upload-status';
+      }
+    };
+    reader.readAsText(file);
+  }
+}
+
+// ─── Init ───
+refreshSessionList();
+bindEvents();
+
+// Show empty state
+document.getElementById('log-tbody').innerHTML='<tr><td colspan="11" style="text-align:center;padding:40px;color:var(--text-muted)">Upload a JSON or CSV file to load extraction data</td></tr>';
+document.getElementById('row-count').textContent='0';
+
+})();
+</script>
+</body>
+</html>
