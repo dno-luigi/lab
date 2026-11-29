@@ -42,12 +42,15 @@ export async function onRequestPost({ request, env }) {
   } catch (err) {
     return reply(JSON.stringify({ error: { code: 'body_unreadable', message: String(err && err.message || err) } }), 400);
   }
-  // The operator key is the caller's, not this project's: it is forwarded so the
-  // Worker can check it. Keeping a copy here would hand ambient to anyone who
-  // loads the page, which is the thing this split exists to prevent.
+  // The browser holds a session cookie, not the key. The key is attached here,
+  // server-side, and only after the middleware proved the session: a locked
+  // request never reaches this file, and a visitor never sees the key.
   const headers = { 'content-type': 'application/json' };
-  const operatorKey = request.headers.get('x-operator-key');
-  if (operatorKey) headers['x-operator-key'] = operatorKey;
+  const operatorKey = env && env.OPERATOR_KEY ? String(env.OPERATOR_KEY) : request.headers.get('x-operator-key');
+  if (!operatorKey) {
+    return reply(JSON.stringify({ error: { code: 'lab_unconfigured', message: 'Set OPERATOR_KEY on the Pages project.' } }), 503, 'none');
+  }
+  headers['x-operator-key'] = operatorKey;
   let upstream;
   let via = 'unknown';
   try {

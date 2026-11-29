@@ -490,6 +490,7 @@
   // The bench spends ambient's calls, so the key is the operator's and it stays
   // in this browser. The Worker is what checks it; the page only carries it.
   var KEY_STORE = 'decisions.operator.v1';
+  var sessionOperator = false;
   function operatorKey() {
     try { return localStorage.getItem(KEY_STORE) || ''; } catch (error) { return ''; }
   }
@@ -1748,7 +1749,7 @@
   });
 
   $('send').addEventListener('click', async function () {
-    if (!operatorKey()) { showKey('Paste the operator key before sending.'); return; }
+    if (!operatorKey() && !sessionOperator) { showKey('Paste the operator key before sending.'); return; }
     var payload = body();
     var started = Date.now();
     $('send').disabled = true;
@@ -2088,7 +2089,7 @@
     var model = 'scaledown/classify-1';
     var questions = questionsPayload();
     var results = [];
-    if (!operatorKey()) { $('ladderNote').textContent = 'operator key needed'; showKey('Paste the operator key before running the ladder.'); return; }
+    if (!operatorKey() && !sessionOperator) { $('ladderNote').textContent = 'operator key needed'; showKey('Paste the operator key before running the ladder.'); return; }
     var fails = 0;
     $('runLadder').disabled = true;
     $('ladderNote').textContent = 'starting…';
@@ -2353,7 +2354,15 @@
   addQuestion({ key: 'marker', type: 'noul', instructions: 'Is the exact marker ORANGE-731 present in the state?' });
   info();
   rules();
-  if (!operatorKey()) showKey('This bench spends ambient calls. Paste the operator key to unlock it.');
+  // The gated deployment proves the session server-side, so when it is open the
+  // bar has nothing to ask for. Ambient's own /lab has no such route and keeps it.
+  fetch('/api/session').then(function (res) { return res.json(); }).then(function (data) {
+    sessionOperator = Boolean(data && data.operator);
+    if (sessionOperator) { $('keyBar').style.display = 'none'; return; }
+    if (!operatorKey()) showKey('This bench spends ambient calls. Paste the operator key to unlock it.');
+  }).catch(function () {
+    if (!operatorKey()) showKey('This bench spends ambient calls. Paste the operator key to unlock it.');
+  });
   renderAll();
   renderSnapshots();
 })();
