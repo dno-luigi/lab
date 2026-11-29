@@ -1,9 +1,24 @@
 // /api/decisions — the bench spends a call through the Worker that holds the
-// proxy binding, never here. Pages only forwards the body it was given.
+// proxy binding, never here.
+//
+// Preferred path: a Pages service binding named AMBIENT (or AMBIENT_WORKER)
+// pointing at the `ambient` Worker. That keeps /lab and this page on the same
+// code, the same price ceiling and the same state clamps, with no public URL in
+// between. Without a binding the request goes to the Worker's public origin,
+// which applies exactly the same guards.
 const DEFAULT_ORIGIN = 'https://ambient.ai-n.workers.dev';
 
 function originOf(env) {
   return String((env && env.AMBIENT_ORIGIN) || DEFAULT_ORIGIN).replace(/\/+$/, '');
+}
+
+async function call(env, path, init) {
+  const bound = env && (env.AMBIENT || env.AMBIENT_WORKER);
+  if (bound && typeof bound.fetch === 'function') {
+    // A service binding ignores the hostname and routes on the pathname.
+    return bound.fetch(new Request('https://ambient' + path, init));
+  }
+  return fetch(originOf(env) + path, init);
 }
 
 function reply(text, status) {
@@ -26,7 +41,7 @@ export async function onRequestPost({ request, env }) {
   }
   let upstream;
   try {
-    upstream = await fetch(originOf(env) + '/api/decisions', {
+    upstream = await call(env, '/api/decisions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body
