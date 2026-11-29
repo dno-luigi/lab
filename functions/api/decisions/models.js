@@ -9,15 +9,18 @@ function originOf(env) {
 async function call(env, path, init) {
   const bound = env && (env.AMBIENT || env.AMBIENT_WORKER);
   if (bound && typeof bound.fetch === 'function') {
-    return bound.fetch(new Request('https://ambient' + path, init));
+    return { via: 'binding', response: await bound.fetch(new Request('https://ambient' + path, init)) };
   }
-  return fetch(originOf(env) + path, init);
+  return { via: 'origin', response: await fetch(originOf(env) + path, init) };
 }
 
 export async function onRequestGet({ env }) {
   let upstream;
+  let via = 'unknown';
   try {
-    upstream = await call(env, '/api/decisions/models', { method: 'GET' });
+    const out = await call(env, '/api/decisions/models', { method: 'GET' });
+    upstream = out.response;
+    via = out.via;
   } catch (err) {
     return new Response(JSON.stringify({ ok: false, error: { code: 'upstream_unreachable', message: String(err && err.message || err) } }), {
       status: 502,
@@ -29,7 +32,8 @@ export async function onRequestGet({ env }) {
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'public, max-age=300',
-      'access-control-allow-origin': '*'
+      'access-control-allow-origin': '*',
+      'x-lab-via': via
     }
   });
 }

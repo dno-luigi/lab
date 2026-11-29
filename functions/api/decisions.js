@@ -16,18 +16,21 @@ async function call(env, path, init) {
   const bound = env && (env.AMBIENT || env.AMBIENT_WORKER);
   if (bound && typeof bound.fetch === 'function') {
     // A service binding ignores the hostname and routes on the pathname.
-    return bound.fetch(new Request('https://ambient' + path, init));
+    return { via: 'binding', response: await bound.fetch(new Request('https://ambient' + path, init)) };
   }
-  return fetch(originOf(env) + path, init);
+  return { via: 'origin', response: await fetch(originOf(env) + path, init) };
 }
 
-function reply(text, status) {
+// x-lab-via says which route answered: `binding` once the Pages project has the
+// service binding, `origin` while it is still calling the public Worker.
+function reply(text, status, via) {
   return new Response(text, {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
-      'access-control-allow-origin': '*'
+      'access-control-allow-origin': '*',
+      'x-lab-via': via || 'unknown'
     }
   });
 }
@@ -40,16 +43,19 @@ export async function onRequestPost({ request, env }) {
     return reply(JSON.stringify({ error: { code: 'body_unreadable', message: String(err && err.message || err) } }), 400);
   }
   let upstream;
+  let via = 'unknown';
   try {
-    upstream = await call(env, '/api/decisions', {
+    const out = await call(env, '/api/decisions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body
     });
+    upstream = out.response;
+    via = out.via;
   } catch (err) {
     return reply(JSON.stringify({ error: { code: 'upstream_unreachable', message: String(err && err.message || err) } }), 502);
   }
-  return reply(await upstream.text(), upstream.status);
+  return reply(await upstream.text(), upstream.status, via);
 }
 
 export function onRequestOptions() {
