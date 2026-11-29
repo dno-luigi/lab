@@ -7,7 +7,7 @@ function originOf(env) {
 }
 
 async function call(env, path, init) {
-  const bound = env && (env.AMBIENT || env.AMBIENT_WORKER);
+  const bound = env && (env.PULSE || env.AMBIENT || env.AMBIENT_WORKER);
   if (bound && typeof bound.fetch === 'function') {
     return { via: 'binding', response: await bound.fetch(new Request('https://ambient' + path, init)) };
   }
