@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>decisions — monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#080c14;--bg-primary:#0b1120;--bg-surface:#111a2e;--bg-card:#162038;
+    --border:#253555;--border-active:#3a5580;--text-primary:#d8e4f0;--text-secondary:#5a7a9a;--text-muted:#3a5070;
+    --success:#00e676;--success-bg:rgba(0,230,118,0.08);--error:#ff5252;--error-bg:rgba(255,82,82,0.08);
+    --warning:#ffab00;--warning-bg:rgba(255,171,0,0.08);--info:#00bcd4;--info-bg:rgba(0,188,212,0.08);
+    --accent:#4fc3f7;--accent-bg:rgba(79,195,247,0.08);--purple:#b388ff;--purple-bg:rgba(179,136,255,0.08);
+    --font-mono:'JetBrains Mono','Fira Code',monospace;--font-ui:'Inter',-apple-system,sans-serif;
+    --radius:6px;--radius-lg:10px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--font-ui);background:var(--bg-deep);color:var(--text-primary);font-size:13px;line-height:1.5;overflow-x:hidden;min-height:100vh}
+  body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(rgba(79,195,247,0.012)1px,transparent 1px),linear-gradient(90deg,rgba(79,195,247,0.012)1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+  .app{position:relative;z-index:1;max-width:1600px;margin:0 auto;padding:16px 20px 48px}
+
+  .header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:12px;flex-wrap:wrap;gap:8px}
+  .header-left{display:flex;align-items:center;gap:12px}
+  .header-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 8px var(--success);animation:pulse-dot 2s infinite}
+  @keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+  .header-title{font-family:var(--font-mono);font-size:14px;font-weight:700;letter-spacing:.5px}
+  .header-sub{font-size:11px;color:var(--text-secondary);font-family:var(--font-mono)}
+  .header-right{display:flex;gap:16px;font-family:var(--font-mono);font-size:11px;flex-wrap:wrap}
+  .header-stat{display:flex;flex-direction:column;align-items:flex-end}
+  .header-stat-label{color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+  .header-stat-value{font-weight:700;font-size:14px}
+  .stat-ok{color:var(--success)}.stat-err{color:var(--error)}.stat-warn{color:var(--warning)}.stat-info{color:var(--info)}
+
+  .metrics-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+  .metric-card{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+  .metric-card:hover{border-color:var(--border-active)}
+  .metric-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono)}
+  .metric-value{font-size:20px;font-weight:700;font-family:var(--font-mono)}
+  .metric-sub{font-size:10px;color:var(--text-secondary);font-family:var(--font-mono)}
+
+  .upload-area{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;flex-wrap:wrap}
+  .upload-zone{flex:1;min-width:250px;border:2px dashed var(--border);border-radius:var(--radius);padding:12px 16px;text-align:center;cursor:pointer;transition:all .2s;position:relative}
+  .upload-zone:hover{border-color:var(--accent);background:var(--accent-bg)}
+  .upload-zone.dragover{border-color:var(--accent);background:rgba(79,195,247,.12)}
+  .upload-zone input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .upload-icon{font-size:18px;color:var(--text-muted);margin-bottom:2px}
+  .upload-text{font-size:11px;color:var(--text-secondary);font-family:var(--font-mono)}
+  .upload-text strong{color:var(--accent)}
+  .upload-text.small{font-size:10px;color:var(--text-muted);margin-top:3px}
+  .upload-status{font-size:11px;font-family:var(--font-mono);color:var(--text-muted);min-width:170px;text-align:right}
+  .upload-status.loaded{color:var(--success)}
+  .upload-status.bad{color:var(--error)}
+
+  .endpoint-tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+  .endpoint-tab{padding:6px 14px;border-radius:var(--radius);font-family:var(--font-mono);font-size:11px;cursor:pointer;border:1px solid var(--border);background:var(--bg-card);color:var(--text-secondary);transition:all .2s;white-space:nowrap}
+  .endpoint-tab:hover{border-color:var(--border-active);color:var(--text-primary)}
+  .endpoint-tab.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+  .endpoint-tab .tab-count{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:3px;font-size:9px;background:var(--bg-deep);color:var(--text-muted)}
+  .endpoint-tab.active .tab-count{background:rgba(79,195,247,.15);color:var(--accent)}
+
+  .filter-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;flex-wrap:wrap}
+  .filter-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono);margin-right:2px}
+  .filter-select,.filter-input{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-primary);font-family:var(--font-mono);font-size:12px;padding:5px 10px;outline:none;transition:border-color .2s;max-width:220px}
+  .filter-select:focus,.filter-input:focus{border-color:var(--accent)}
+  .filter-select option{background:var(--bg-card);color:var(--text-primary)}
+  .filter-input{width:200px}
+  .filter-btn{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;padding:5px 12px;cursor:pointer;transition:all .2s}
+  .filter-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+  .filter-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+  .filter-sep{width:1px;height:24px;background:var(--border);margin:0 4px}
+
+  .main-grid{display:grid;grid-template-columns:1fr 340px;gap:12px;margin-bottom:20px}
+  @media(max-width:1100px){.main-grid{grid-template-columns:1fr}}
+
+  .table-wrap{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+  .table-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px;color:var(--text-muted);gap:10px;flex-wrap:wrap}
+  .table-header span{font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+  .table-header .hint{text-transform:none;letter-spacing:0}
+  .table-scroll{overflow-x:auto;max-height:560px;overflow-y:auto}
+  table{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:11px}
+  th{position:sticky;top:0;background:var(--bg-card);color:var(--text-secondary);font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;transition:color .2s;z-index:1}
+  th:hover{color:var(--accent)}
+  th .sort-arrow{margin-left:4px;font-size:9px;opacity:.5}
+  th.sorted{color:var(--accent)}
+  th.col-endpoint{color:var(--accent)}
+  td{padding:5px 10px;border-bottom:1px solid rgba(37,53,85,.4);white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+  tr{transition:background .15s;cursor:pointer}
+  tbody tr:hover{background:rgba(79,195,247,.03)}
+  tbody tr.expanded{background:rgba(79,195,247,.05)}
+  tbody tr.row-err{background:rgba(255,82,82,.03)}
+  tbody tr.row-err:hover{background:rgba(255,82,82,.06)}
+  tbody tr.row-warn{background:rgba(255,171,0,.03)}
+  tbody tr.row-warn:hover{background:rgba(255,171,0,.06)}
+  .badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:9px;font-weight:600;font-family:var(--font-mono)}
+  .badge-ok{background:var(--success-bg);color:var(--success);border:1px solid rgba(0,230,118,.2)}
+  .badge-err{background:var(--error-bg);color:var(--error);border:1px solid rgba(255,82,82,.2)}
+  .badge-warn{background:var(--warning-bg);color:var(--warning);border:1px solid rgba(255,171,0,.2)}
+  .badge-accent{background:var(--accent-bg);color:var(--accent);border:1px solid rgba(79,195,247,.2)}
+  .badge-dim{background:rgba(37,53,85,.4);color:var(--text-muted);border:1px solid var(--border)}
+  .hit-rate{font-weight:700}.hit-high{color:var(--success)}.hit-mid{color:var(--warning)}.hit-low{color:var(--error)}
+  .err-msg{color:var(--error);font-size:10px;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+
+  .detail-row td{padding:0;background:var(--bg-card);border-bottom:1px solid var(--border);white-space:normal;max-width:none}
+  .detail-content{padding:12px 16px;display:grid;grid-template-columns:1.4fr 1fr;gap:12px;font-size:11px}
+  @media(max-width:900px){.detail-content{grid-template-columns:1fr}}
+  .detail-section{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .detail-section-title{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono)}
+  .detail-json{background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--radius);padding:10px;font-family:var(--font-mono);font-size:11px;line-height:1.6;white-space:pre-wrap;word-break:break-all;max-height:200px;overflow-y:auto;color:var(--text-secondary)}
+  .detail-error{color:var(--error);font-family:var(--font-mono);font-size:11px;line-height:1.5}
+  .detail-field{display:flex;gap:8px;padding:2px 0;font-size:11px;flex-wrap:wrap}
+  .detail-field .fk{color:var(--text-muted);min-width:90px}
+  .detail-field .fv{color:var(--text-primary);word-break:break-all}
+  .detail-field .fv.null{color:var(--text-muted);font-style:italic}
+  .ans-table{width:100%;font-size:10.5px}
+  .ans-table th{position:static;background:transparent;padding:0 8px 4px 0;font-size:9px}
+  .ans-table td{padding:3px 8px 3px 0;border-top:1px solid rgba(37,53,85,.5);white-space:normal;max-width:none}
+
+  .side-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .panel{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;min-width:0}
+  .panel-header{padding:10px 14px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .panel-body{padding:12px 14px}
+
+  .comp-table{width:100%;font-family:var(--font-mono);font-size:11px;border-collapse:collapse}
+  .comp-table th{position:static;font-size:9px;padding:5px 8px;background:transparent;cursor:default}
+  .comp-table td{padding:5px 8px;font-size:11px;white-space:nowrap}
+  .comp-delta-pos{color:var(--success)}.comp-delta-neg{color:var(--error)}.comp-delta-neut{color:var(--text-muted)}
+
+  .bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .bar-label{font-size:10px;font-family:var(--font-mono);color:var(--text-secondary);min-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar-track{flex:1;height:6px;background:var(--bg-deep);border-radius:3px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:3px;transition:width .4s ease}
+  .bar-fill.ok{background:var(--success)}.bar-fill.err{background:var(--error)}.bar-fill.warn{background:var(--warning)}.bar-fill.info{background:var(--info)}
+  .bar-pct{font-size:10px;font-family:var(--font-mono);color:var(--text-primary);min-width:36px;text-align:right}
+
+  .pattern-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:8px;transition:border-color .2s}
+  .pattern-card:hover{border-color:var(--accent)}
+  .pattern-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px}
+  .pattern-card-title{font-size:11px;font-weight:600;font-family:var(--font-mono);color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pattern-card-badge{font-size:9px;font-family:var(--font-mono);padding:2px 6px;border-radius:3px;white-space:nowrap}
+  .pattern-card-body{font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);line-height:1.6;word-break:break-word}
+  .pattern-card-body .pk{color:var(--text-muted)}
+  .pattern-card-body .pv{color:var(--text-primary)}
+  .pattern-card-actions{display:flex;gap:6px;margin-top:8px}
+  .pattern-card-actions button{font-family:var(--font-mono);font-size:10px;padding:3px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:3px;color:var(--text-secondary);cursor:pointer;transition:all .2s}
+  .pattern-card-actions button:hover{border-color:var(--accent);color:var(--accent)}
+  .pattern-card-actions button.copy-btn:hover{border-color:var(--success);color:var(--success)}
+
+  .session-row{display:flex;gap:6px;margin-top:8px}
+  .session-input{flex:1;min-width:0;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-primary);font-family:var(--font-mono);font-size:11px;padding:5px 10px;outline:none}
+  .session-input:focus{border-color:var(--accent)}
+  .session-select{width:100%;margin-top:6px}
+
+  .note{color:var(--text-muted);font-size:10px;font-family:var(--font-mono);line-height:1.5}
+  .status{margin:0 0 8px;color:var(--text-secondary);font-size:12px;font-family:var(--font-mono);word-break:break-word}
+  .status b{color:var(--text-primary);font-weight:700}
+  .ok{color:var(--success)}.err{color:var(--error)}
+  .lever{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 10px;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)}
+  .lever b{color:var(--text-primary);font-weight:700}
+
+  .section-head{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px;font-family:var(--font-mono);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-secondary)}
+  .section-head span{font-weight:400;font-size:10px;letter-spacing:.02em;text-transform:none;color:var(--text-muted)}
+
+  .bench-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  @media(max-width:940px){.bench-grid{grid-template-columns:1fr}}
+  .field{margin-bottom:12px}
+  .field:last-child{margin-bottom:0}
+  .field > label{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:0 0 6px;font-family:var(--font-mono)}
+  input[type=text],input[type=number],textarea,select{width:100%;background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font:11.5px/1.5 var(--font-mono);outline:none;transition:border-color .2s}
+  input[type=text]:focus,input[type=number]:focus,textarea:focus,select:focus{border-color:var(--accent)}
+  textarea{min-height:88px;resize:vertical}
+  input[type=file]{font:10.5px var(--font-mono);color:var(--text-secondary)}
+  .row{display:flex;gap:10px}
+  .row > *{flex:1;min-width:0}
+  .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .actions:first-child{margin-top:0}
+  .ghost{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-secondary);font-family:var(--font-mono);font-size:11px;padding:6px 12px;cursor:pointer;transition:all .2s}
+  .ghost:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+  .ghost.tiny{padding:4px 9px;font-size:10px}
+  .primary{background:var(--accent);border:1px solid var(--accent);border-radius:var(--radius);color:#04121f;font-family:var(--font-mono);font-size:11px;font-weight:700;letter-spacing:.04em;padding:8px 16px;cursor:pointer;text-transform:uppercase;transition:filter .2s}
+  .primary:hover{filter:brightness(1.1)}
+  .primary:disabled{opacity:.5;cursor:default}
+  .attach{display:none;margin-top:8px}
+  .attach.on{display:block}
+  .q{border:1px solid var(--border);border-radius:var(--radius);padding:10px;margin-bottom:10px;background:var(--bg-card)}
+  .q .head{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .q .head input{flex:1}
+  .q .head select{flex:0 0 170px}
+  .q textarea{min-height:52px}
+  .q .crit{display:none;margin-top:8px}
+  .q .crit.on{display:block}
+  .q .crit textarea{min-height:66px}
+  .q .exp{margin-top:8px}
+  .q .exp input{width:190px;padding:6px 8px;font-size:11px}
+  .q .exp span{display:block;margin-top:4px;font-size:10px;color:var(--text-muted);font-family:var(--font-mono)}
+  .q .foot{display:flex;justify-content:flex-end;margin-top:6px}
+
+  .walks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+  .walk{text-align:left;background:var(--bg-card);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--radius);padding:9px 10px;color:var(--text-primary);font:inherit;cursor:pointer;transition:border-color .2s}
+  .walk:hover{border-color:var(--border-active)}
+  .walk b{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.02em;margin-bottom:4px}
+  .walk span{display:block;font-size:11px;color:var(--text-secondary);line-height:1.45}
+  .walk.on{border-color:var(--accent);background:var(--accent-bg)}
+
+  .snaps{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+  .snaps > div{flex:1;min-width:180px}
+  .snaps label{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:0 0 6px;font-family:var(--font-mono)}
+  .delta.up{color:var(--error)}.delta.down{color:var(--success)}.delta.same{color:var(--text-muted)}
+  pre{margin:0;padding:12px;background:var(--bg-deep);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;max-height:340px;white-space:pre-wrap;word-break:break-word;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);line-height:1.6}
+
+  #diffTable{margin-top:4px}
+  #diffTable th{cursor:default}
+  #diffTable th:hover{color:var(--text-secondary)}
+
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:var(--bg-deep)}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+  ::-webkit-scrollbar-thumb:hover{background:var(--border-active)}
+
+  @media(max-width:768px){
+    .header{flex-direction:column;gap:8px;align-items:flex-start}
+    .header-right{width:100%;justify-content:space-between}
+    .metrics-bar{grid-template-columns:repeat(2,1fr)}
+    .filter-input{width:140px}
+  }
+</style></head>
+<body>
+<div class="app">
+
+<header class="header">
+  <div class="header-left">
+    <div class="header-dot"></div>
+    <div>
+      <div class="header-title">DECISIONS MONITOR</div>
+      <div class="header-sub">decisions — one state, many questions, every run logged</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-stat"><span class="header-stat-label">Total</span><span class="header-stat-value" id="hdr-total">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">OK</span><span class="header-stat-value stat-ok" id="hdr-ok">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">ERR</span><span class="header-stat-value stat-err" id="hdr-err">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">Avg Lat</span><span class="header-stat-value stat-info" id="hdr-lat">—</span></div>
+    <div class="header-stat"><span class="header-stat-label">Avg Cost</span><span class="header-stat-value stat-warn" id="hdr-cost">—</span></div>
+  </div>
+</header>
+
+<div class="metrics-bar">
+  <div class="metric-card"><span class="metric-label">Answered</span><span class="metric-value stat-ok" id="m-success">—</span><span class="metric-sub" id="m-success-sub"></span></div>
+  <div class="metric-card"><span class="metric-label">Graded Right</span><span class="metric-value stat-info" id="m-graded">—</span><span class="metric-sub" id="m-graded-sub"></span></div>
+  <div class="metric-card"><span class="metric-label">Avg Latency</span><span class="metric-value" id="m-latency">—</span><span class="metric-sub">sec</span></div>
+  <div class="metric-card"><span class="metric-label">Avg Cost</span><span class="metric-value stat-warn" id="m-cost">—</span><span class="metric-sub">USD</span></div>
+  <div class="metric-card"><span class="metric-label">Avg Input Tok</span><span class="metric-value" id="m-tokens">—</span><span class="metric-sub">measured</span></div>
+  <div class="metric-card"><span class="metric-label">Error Rate</span><span class="metric-value stat-err" id="m-error">—</span><span class="metric-sub" id="m-error-sub"></span></div>
+</div>
+
+<div class="upload-area">
+  <div class="upload-zone" id="upload-zone">
+    <input type="file" id="file-input" accept=".json,.csv,.tsv,.txt">
+    <div class="upload-icon">⇩</div>
+    <div class="upload-text"><strong>Drop a cards JSON</strong> or click to load a run log</div>
+    <div class="upload-text small">JSON from Download, or CSV: at,model,kind,chars,tokens,cost,ms,status,ok,right,total</div>
+  </div>
+  <div class="upload-status" id="upload-status">No log loaded</div>
+</div>
+
+<div class="endpoint-tabs" id="endpoint-tabs"></div>
+
+<div class="filter-bar">
+  <span class="filter-label">Model</span>
+  <select class="filter-select" id="f-model"><option value="all">All</option></select>
+  <span class="filter-label">Kind</span>
+  <select class="filter-select" id="f-kind"><option value="all">All</option></select>
+  <span class="filter-label">Verdict</span>
+  <select class="filter-select" id="f-verdict">
+    <option value="all">All</option>
+    <option value="answered">Answered</option>
+    <option value="refused">Refused</option>
+    <option value="right">All right</option>
+    <option value="wrong">Something wrong</option>
+  </select>
+  <div class="filter-sep"></div>
+  <span class="filter-label">Search</span>
+  <input class="filter-input" id="f-search" placeholder="model, question, answer, error...">
+  <div class="filter-sep"></div>
+  <button class="filter-btn" id="btn-save">Save Session</button>
+  <button class="filter-btn" id="btn-load">Load</button>
+  <button class="filter-btn" id="btn-clear">Clear</button>
+  <button class="filter-btn" id="btn-download">Download</button>
+</div>
+
+<div class="main-grid">
+  <div class="table-wrap">
+    <div class="table-header">
+      <span>Decision log — <span id="row-count">0</span> runs</span>
+      <span class="hint">Click row to expand · Click header to sort · Click tab to filter</span>
+    </div>
+    <div class="table-scroll">
+      <table><thead><tr>
+        <th data-sort="at">Time <span class="sort-arrow">↕</span></th>
+        <th data-sort="model" class="col-endpoint">Model <span class="sort-arrow">↕</span></th>
+        <th data-sort="kind">Kind <span class="sort-arrow">↕</span></th>
+        <th data-sort="chars">Chars <span class="sort-arrow">↕</span></th>
+        <th data-sort="tokens">Tokens <span class="sort-arrow">↕</span></th>
+        <th data-sort="right">Right <span class="sort-arrow">↕</span></th>
+        <th data-sort="cost">Cost <span class="sort-arrow">↕</span></th>
+        <th data-sort="ms">Latency <span class="sort-arrow">↕</span></th>
+        <th data-sort="status">Status <span class="sort-arrow">↕</span></th>
+      </tr></thead><tbody id="log-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="side-panel">
+    <div class="panel">
+      <div class="panel-header">Model Diff</div>
+      <div class="panel-body" id="model-diff"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Kind Diff</div>
+      <div class="panel-body" id="kind-diff"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Accuracy</div>
+      <div class="panel-body" id="accuracy-bars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Patterns (Reusable)</div>
+      <div class="panel-body" id="pattern-list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">Sessions</div>
+      <div class="panel-body">
+        <div class="session-row">
+          <input class="session-input" id="session-name" placeholder="name this view...">
+          <button class="ghost tiny" id="btn-save-session" type="button">Save</button>
+        </div>
+        <select class="filter-select session-select" id="session-list"><option value="">— saved sessions —</option></select>
+        <div class="session-row">
+          <button class="ghost tiny" id="btn-load-session" type="button">Load</button>
+          <button class="ghost tiny" id="btn-del-session" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section-head">Bench <span>— compose a run; every test drops a row in the log above</span></div>
+
+<div class="panel" style="margin-bottom:12px">
+  <div class="panel-header">Walkthroughs <span id="walkStep"></span></div>
+  <div class="panel-body">
+    <div class="walks" id="walks"></div>
+    <div class="actions" id="walkNav" style="display:none">
+      <button class="ghost tiny" id="walkNext" type="button">next step →</button>
+    </div>
+    <div class="note" id="walkNote" style="margin-top:10px">Each walk loads its own state, model and questions, with an expected answer on every question — so the card that comes back says right or wrong, not just answered.</div>
+  </div>
+</div>
+
+<div class="bench-grid">
+  <section class="panel">
+    <div class="panel-header">State</div>
+    <div class="panel-body">
+      <div class="field">
+        <label for="model">model</label>
+        <select id="model"><option value="perplexity/pplx-decider-v1.2">perplexity/pplx-decider-v1.2</option></select>
+        <div class="note" id="modelNote" style="margin-top:6px">reading the catalogue…</div>
+      </div>
+      <div class="field">
+        <label for="custom">or a model id of your own</label>
+        <input id="custom" type="text" placeholder="vendor/model" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="state">state (the long part)</label>
+        <textarea id="state" spellcheck="false">Your growing test text. Marker: ORANGE-731.</textarea>
+        <div class="row" style="margin-top:8px">
+          <div style="flex:0 0 100px"><label for="repeat">repeat ×</label><input id="repeat" type="number" min="1" max="200" value="1"></div>
+          <div style="flex:2"><div class="note" id="stateInfo" style="margin-top:22px"></div></div>
+        </div>
+        <div class="row" style="margin-top:8px;align-items:center">
+          <input id="files" type="file" multiple style="flex:1">
+          <button class="ghost tiny" id="clearState" type="button" style="flex:0 0 auto">empty</button>
+        </div>
+        <div class="note" id="filesNote" style="margin-top:6px">load files into the state — read as text, each under a header, up to 1.5M chars</div>
+      </div>
+      <div class="field">
+        <label for="attachKind">attachment</label>
+        <select id="attachKind">
+          <option value="none">none</option>
+          <option value="image">image part (image_url)</option>
+          <option value="file">document part (file)</option>
+        </select>
+        <div class="attach" id="attachBox">
+          <div class="row" style="margin-top:8px;align-items:center">
+            <input id="attachFile" type="file" style="flex:1">
+            <button class="ghost" id="clearAttach" type="button" style="flex:0 0 auto">clear</button>
+          </div>
+          <div class="note" id="attachNote" style="margin-top:6px"></div>
+        </div>
+        <div class="note" id="rules" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">Questions <span>— all answered against the same state</span>
+      <button class="ghost tiny" id="addQ" type="button">+ question</button>
+    </div>
+    <div class="panel-body">
+      <div class="actions" style="margin:0 0 10px">
+        <select id="setsSel" style="flex:1;min-width:150px"><option value="">saved sets…</option></select>
+        <input id="setName" type="text" placeholder="name this set" style="flex:1;min-width:130px">
+        <button class="ghost tiny" id="saveSet" type="button">save</button>
+        <button class="ghost tiny" id="delSet" type="button">delete</button>
+      </div>
+      <div id="questions"></div>
+      <div class="actions">
+        <button class="primary" id="send" type="button">send test</button>
+        <button class="ghost" id="copy" type="button">copy request</button>
+        <span class="note" id="hint"></span>
+      </div>
+      <div class="actions">
+        <button class="ghost tiny" id="presetPplx" type="button">perplexity text</button>
+        <button class="ghost tiny" id="presetFlash" type="button">perplexity flash</button>
+        <button class="ghost tiny" id="presetDoc" type="button">scaledown document</button>
+        <button class="ghost tiny" id="presetGemini" type="button">gemini document</button>
+        <button class="ghost tiny" id="presetForm" type="button">form image</button>
+        <button class="ghost tiny" id="presetCode" type="button">codebase</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="panel" style="margin-top:12px">
+  <div class="panel-header">Response <span>— the last call, verbatim</span></div>
+  <div class="panel-body">
+    <div class="status" id="status">nothing sent yet</div>
+    <div class="lever" id="lever"></div>
+    <pre id="out">—</pre>
+    <div id="sentWrap" style="display:none;margin-top:12px">
+      <div class="detail-section-title">request body (data URLs shortened)</div>
+      <pre id="sent" style="margin-top:6px"></pre>
+    </div>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:12px">
+  <div class="panel-header">Snapshots &amp; Diff
+    <span style="display:flex;gap:6px">
+      <button class="ghost tiny" id="dlSnaps" type="button">download json</button>
+      <button class="ghost tiny" id="clearSnaps" type="button">clear</button>
+    </span>
+  </div>
+  <div class="panel-body">
+    <div class="snaps">
+      <div><label for="snapA">baseline (a)</label><select id="snapA"></select></div>
+      <div><label for="snapB">compare (b)</label><select id="snapB"></select></div>
+    </div>
+    <div class="note" id="snapNote" style="margin-bottom:10px">no snapshots yet — every run stores one</div>
+    <table id="diffTable" style="display:none">
+      <thead><tr><th>question</th><th>a</th><th>b</th><th>Δ</th></tr></thead>
+      <tbody id="diff"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" style="margin-top:12px">
+  <div class="panel-header">Context Ladder <span>— one question set, rising state</span></div>
+  <div class="panel-body">
+    <div class="actions" style="margin:0 0 10px">
+      <button class="ghost" id="runLadder" type="button">run ladder on scaledown</button>
+      <span class="note" id="ladderNote">10k → 1.5M chars, eleven rungs, text only, stops after two failures</span>
+    </div>
+    <table id="ladderTable" style="display:none">
+      <thead><tr><th>chars</th><th>tokens</th><th>cost</th><th>ms</th><th>answers</th></tr></thead>
+      <tbody id="ladder"></tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var attachment = null; // { kind:'image'|'file', data:dataUrl, label:string }
+  var catalogue = {};
+  var STORE = 'decisions.snapshots.v1';
+  var snapshots = loadSnapshots();
+  var walk = { recipe: null, step: 0 };
+
+  // ---- formatting ---------------------------------------------------------
+  function esc(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+  function fmtNum(n) {
+    if (n === '' || n === null || n === undefined) return '—';
+    var v = Number(n);
+    if (isNaN(v)) return String(n);
+    if (v === 0) return '0';
+    if (v < 0.01) return v.toExponential(2);
+    if (v < 100) return v.toFixed(2);
+    return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+  function fmtCost(n) {
+    if (n === '' || n === null || n === undefined) return '—';
+    var v = Number(n);
+    if (isNaN(v)) return String(n);
+    if (v === 0) return '$0';
+    return '$' + v.toFixed(6);
+  }
+  function fmtLat(ms) {
+    if (ms === '' || ms === null || ms === undefined) return '—';
+    var v = Number(ms);
+    if (isNaN(v) || !v) return '—';
+    return (v / 1000).toFixed(2) + 's';
+  }
+  function shortModel(id) {
+    var tail = String(id || '').split('/').pop();
+    return tail.replace(/-\d{8}$/, '');
+  }
+
+  function useModel(id) {
+    var select = $('model');
+    var has = Array.prototype.some.call(select.options, function (o) { return o.value === id; });
+    select.value = has ? id : select.value;
+    $('custom').value = has ? '' : id;
+    rules();
+  }
+
+  function modelId() { return ($('custom').value || '').trim() || $('model').value; }
+
+  function stateText() {
+    var text = $('state').value;
+    var times = Math.max(1, Math.min(200, Number($('repeat').value) || 1));
+    if (times === 1) return text;
+    var parts = [];
+    for (var i = 0; i < times; i += 1) parts.push(text);
+    return parts.join('\n');
+  }
+
+  function stateValue() {
+    var text = stateText();
+    if (!attachment) return text;
+    var part = attachment.kind === 'image'
+      ? { type: 'image_url', image_url: { url: attachment.data } }
+      : { type: 'file', file: { file_data: attachment.data, filename: attachment.label } };
+    return [text, part];
+  }
+
+  // ---- questions -----------------------------------------------------------
+  function questionCards() {
+    return Array.prototype.slice.call(document.querySelectorAll('#questions .q'));
+  }
+
+  function addQuestion(q) {
+    var card = document.createElement('div');
+    card.className = 'q';
+    card.innerHTML = ''
+      + '<div class="head">'
+      + '  <input class="qkey" type="text" spellcheck="false" value="">'
+      + '  <select class="qtype"><option value="noul">noul (yes/no)</option><option value="choice">choice (criteria)</option><option value="score">score (levels)</option></select>'
+      + '</div>'
+      + '<textarea class="qinst" spellcheck="false" placeholder="instructions"></textarea>'
+      + '<div class="crit"><textarea class="qcrit" spellcheck="false" placeholder="key: description"></textarea>'
+      + '<div class="note critnote" style="margin-top:6px">choice: one per line, key: description. score: one level per line, easiest to hardest, 2–10 of them.</div></div>'
+      + '<div class="exp"><input class="qexp" type="text" spellcheck="false" placeholder="expect: yes / no">'
+      + '<span>the answer you believe is right — a card grades against it</span></div>'
+      + '<div class="foot"><button class="ghost tiny qdel" type="button">remove</button></div>';
+    $('questions').appendChild(card);
+    card.querySelector('.qkey').value = (q && q.key) || 'question_' + (questionCards().length + 1);
+    card.querySelector('.qinst').value = (q && q.instructions) || '';
+    card.querySelector('.qtype').value = (q && q.type) || 'noul';
+    card.querySelector('.qcrit').value = (q && q.criteria) || '';
+    card.querySelector('.qexp').value = (q && q.expect) || '';
+    card.querySelector('.qtype').addEventListener('change', function () { syncCrit(card); });
+    card.querySelector('.qdel').addEventListener('click', function () {
+      if (questionCards().length === 1) { $('hint').textContent = 'keep at least one question'; return; }
+      card.remove();
+    });
+    syncCrit(card);
+    return card;
+  }
+
+  function syncCrit(card) {
+    var type = card.querySelector('.qtype').value;
+    card.querySelector('.crit').classList.toggle('on', type !== 'noul');
+    card.querySelector('.critnote').textContent = type === 'score'
+      ? 'score: one level per line, easiest to hardest, 2–10 of them.'
+      : 'choice: one per line, "key: description".';
+  }
+
+  function questionsPayload() {
+    var out = {};
+    questionCards().forEach(function (card) {
+      var key = (card.querySelector('.qkey').value || '').trim() || 'question';
+      var type = card.querySelector('.qtype').value;
+      var q = { type: type, instructions: card.querySelector('.qinst').value };
+      var lines = (card.querySelector('.qcrit').value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (type === 'choice' && lines.length) {
+        q.criteria = {};
+        lines.forEach(function (line) {
+          var at = line.indexOf(':');
+          if (at > 0) q.criteria[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+          else q.criteria[line] = line;
+        });
+      }
+      if (type === 'score' && lines.length) q.criteria = lines;
+      out[key] = q;
+    });
+    return out;
+  }
+
+  function questionList() { return questionCards().map(function (c) { return { key: c.querySelector('.qkey').value, type: c.querySelector('.qtype').value }; }); }
+
+  function body() { return { model: modelId(), state: stateValue(), questions: questionsPayload() }; }
+
+  function preview() {
+    var shown = JSON.parse(JSON.stringify(body()));
+    if (Array.isArray(shown.state) && shown.state[1]) {
+      var part = shown.state[1];
+      var data = part.type === 'image_url' ? part.image_url.url : part.file.file_data;
+      var mark = data.slice(0, 40) + '… (' + Math.round(data.length / 1024) + ' kb)';
+      if (part.type === 'image_url') part.image_url.url = mark;
+      else part.file.file_data = mark;
+    }
+    return JSON.stringify(shown, null, 2);
+  }
+
+  function info() {
+    var text = stateText();
+    var words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    $('stateInfo').textContent = text.length + ' chars · ' + words + ' words · ≈' + Math.round(text.length / 4) + ' tokens';
+    $('attachNote').textContent = attachment
+      ? attachment.kind + ' · ' + attachment.label + ' · ' + Math.round(attachment.data.length / 1024) + ' kb — state becomes an array'
+      : 'no attachment: the state is text';
+  }
+
+  function rules() {
+    var id = modelId();
+    var entry = catalogue[id] || null;
+    var says = [];
+    if (entry) {
+      if (entry.ctx) says.push('ctx ' + Math.round(entry.ctx / 1000) + 'k');
+      if (entry.inp !== null && entry.inp !== undefined) says.push('$' + entry.inp + '/M in');
+      says.push(entry.file ? 'reads documents' : 'no document part');
+      says.push(entry.image ? 'reads images' : 'no image part');
+    } else {
+      says.push('not in the catalogue — capabilities unknown');
+    }
+    if (/scaledown/.test(id)) says.push('one document per request, data URL only (pdf/png/jpeg/tiff)');
+    if (/gemini-decision/.test(id)) says.push('pdf, csv, office, opendocument; a URL must name its type');
+    $('rules').textContent = says.join(' · ');
+  }
+
+  $('attachKind').addEventListener('change', function () {
+    var kind = $('attachKind').value;
+    $('attachBox').classList.toggle('on', kind !== 'none');
+    $('attachFile').accept = kind === 'file' ? '.pdf,.csv,application/pdf,text/csv' : 'image/png,image/jpeg,image/tiff';
+    if (kind === 'none') { attachment = null; $('attachFile').value = ''; }
+    info();
+  });
+
+  $('attachFile').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      attachment = { kind: $('attachKind').value === 'image' ? 'image' : 'file', data: String(reader.result || ''), label: file.name };
+      info();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $('clearAttach').addEventListener('click', function () { attachment = null; $('attachFile').value = ''; info(); });
+  $('addQ').addEventListener('click', function () { addQuestion(); });
+  $('state').addEventListener('input', info);
+  $('repeat').addEventListener('input', info);
+  $('custom').addEventListener('input', rules);
+  $('model').addEventListener('change', rules);
+
+  // A one-page PDF with real text, so a document test needs no file on hand.
+  function simplePdf(lines) {
+    var BS = String.fromCharCode(92);
+    var esc = function (t) {
+      return String(t).split(BS).join(BS + BS).replace(/[()]/g, function (c) { return BS + c; });
+    };
+    var content = 'BT /F1 11 Tf 24 730 Td 15 TL\n'
+      + lines.map(function (l) { return '(' + esc(l) + ') Tj T*'; }).join('\n')
+      + '\nET';
+    var objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+    ];
+    var out = '%PDF-1.4\n';
+    var offsets = [];
+    objects.forEach(function (obj, i) {
+      offsets.push(out.length);
+      out += (i + 1) + ' 0 obj\n' + obj + '\nendobj\n';
+    });
+    var xref = out.length;
+    out += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n';
+    offsets.forEach(function (o) { out += ('0000000000' + o).slice(-10) + ' 00000 n \n'; });
+    out += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+    return 'data:application/pdf;base64,' + btoa(out);
+  }
+
+  var INVOICE = [
+    'NORTH VALLEY WATER DISTRICT',
+    'Invoice 2026-4471',
+    'Issued: 2026-11-02   Due: 2026-12-02',
+    '',
+    'Customer: Pettigrew Well Drilling',
+    'Service: emergency pump repair, well 12-B',
+    'Amount due: 4,820.00 USD',
+    'Terms: net 30. Late fee 1.5% per month.',
+    '',
+    'Contact: billing@northvalley.example  (555) 010-4471'
+  ];
+
+  function setAttachment(kind, data, label) {
+    attachment = { kind: kind, data: data, label: label };
+    $('attachKind').value = kind;
+    $('attachBox').classList.add('on');
+    $('attachFile').accept = kind === 'file' ? '.pdf,.csv,application/pdf,text/csv' : 'image/png,image/jpeg,image/tiff';
+    info();
+  }
+
+  function clearAttachment() {
+    attachment = null;
+    $('attachKind').value = 'none';
+    $('attachBox').classList.remove('on');
+    info();
+  }
+
+  function setQuestions(list) {
+    $('questions').textContent = '';
+    list.forEach(function (q) { addQuestion(q); });
+  }
+
+  $('presetPplx').addEventListener('click', function () {
+    useModel('perplexity/pplx-decider-v1.2');
+    $('state').value = 'Your growing test text. Marker: ORANGE-731.';
+    $('repeat').value = '1';
+    clearAttachment();
+    setQuestions([
+      { key: 'marker', type: 'noul', instructions: 'Is the exact marker ORANGE-731 present in the state?' },
+      { key: 'sentiment', type: 'score', instructions: 'How urgent does this text read?', criteria: 'None\nMild\nUrgent\nCritical' }
+    ]);
+    info();
+    $('status').textContent = 'perplexity text loaded — two questions, one call';
+  });
+
+  $('presetFlash').addEventListener('click', function () {
+    useModel('perplexity/pplx-decider-flash-v1.2');
+    $('state').value = 'Ticket: the upgrade failed with ERR_CARD_DECLINED and the invoice is overdue.';
+    $('repeat').value = '1';
+    clearAttachment();
+    setQuestions([
+      { key: 'desk', type: 'choice', instructions: 'Which desk should handle this ticket?', criteria: 'billing: Invoices, card charges, upgrades, payment failures.\ntechnical: API bugs, latency, crashes, integrations.\nsales: Contracts, volume pricing, RFPs.' },
+      { key: 'refund', type: 'noul', instructions: 'Is the customer asking for money back?' }
+    ]);
+    info();
+    $('status').textContent = 'perplexity flash loaded — the cheap model, two questions';
+  });
+
+  $('presetDoc').addEventListener('click', function () {
+    useModel('scaledown/classify-1');
+    $('state').value = 'Read the attached invoice.';
+    $('repeat').value = '1';
+    setQuestions([
+      { key: 'amount_known', type: 'noul', instructions: 'Does the document state an amount due?' },
+      { key: 'category', type: 'choice', instructions: 'What kind of document is this?', criteria: 'invoice: A bill requesting payment.\nstatement: A periodic account summary.\nreceipt: Proof a payment was made.' },
+      { key: 'overdue_risk', type: 'score', instructions: 'How much collection risk does this invoice carry?', criteria: 'Paid on time, no risk\nLate but cooperative\nDisputed or unresponsive\nLegal action likely' }
+    ]);
+    setAttachment('file', simplePdf(INVOICE), 'invoice-2026-4471.pdf');
+    rules();
+    $('status').textContent = 'scaledown document loaded — one document, three questions';
+  });
+
+  $('presetGemini').addEventListener('click', function () {
+    useModel('google/gemini-decision-1');
+    $('state').value = 'Read the attached invoice.';
+    $('repeat').value = '1';
+    setQuestions([
+      { key: 'amount_known', type: 'noul', instructions: 'Does the document state an amount due?' },
+      { key: 'document_kind', type: 'choice', instructions: 'What kind of document is this?', criteria: 'invoice: A bill requesting payment.\ncontract: Terms of an agreement.\nreceipt: Proof a payment was made.' }
+    ]);
+    setAttachment('file', simplePdf(INVOICE), 'invoice-2026-4471.pdf');
+    rules();
+    $('status').textContent = 'gemini document loaded — pdf, csv and office, data URL or typed URL';
+  });
+
+  $('copy').addEventListener('click', function () {
+    if (navigator.clipboard) navigator.clipboard.writeText(preview());
+    $('hint').textContent = 'request copied';
+    setTimeout(function () { $('hint').textContent = ''; }, 1600);
+  });
+
+  fetch('/api/decisions/models').then(function (r) { return r.json(); }).then(function (data) {
+    var models = (data && data.models) || [];
+    models.forEach(function (m) { catalogue[m.id] = m; });
+    var select = $('model');
+    select.textContent = '';
+    if (!models.length) {
+      $('modelNote').textContent = 'catalogue unavailable — type an id below';
+      return;
+    }
+    function fill(label, list) {
+      var g = document.createElement('optgroup');
+      g.label = label + ' (' + list.length + ')';
+      list.forEach(function (m) {
+        var o = document.createElement('option');
+        o.value = m.id;
+        o.textContent = m.id + (m.ctx ? '  ' + Math.round(m.ctx / 1000) + 'k' : '') + (m.inp ? '  $' + m.inp + '/M' : '');
+        g.appendChild(o);
+      });
+      select.appendChild(g);
+    }
+    var docs = models.filter(function (m) { return m.file; });
+    var pics = models.filter(function (m) { return m.image && !m.file; });
+    var text = models.filter(function (m) { return !m.image && !m.file; });
+    if (text.length) fill('text', text);
+    if (pics.length) fill('sees an image', pics);
+    if (docs.length) fill('reads a document', docs);
+    if (models.some(function (m) { return m.id === 'perplexity/pplx-decider-v1.2'; })) select.value = 'perplexity/pplx-decider-v1.2';
+    $('modelNote').textContent = models.length + ' decisions models · ' + pics.length + ' read an image · ' + docs.length + ' read a document';
+    rules();
+  }).catch(function () { $('modelNote').textContent = 'catalogue unavailable — type an id below'; });
+
+  // ---- snapshots -----------------------------------------------------------
+  function loadSnapshots() {
+    try {
+      var raw = localStorage.getItem(STORE);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (error) { return []; }
+  }
+
+  function saveSnapshots() {
+    try { localStorage.setItem(STORE, JSON.stringify(snapshots.slice(0, 24))); } catch (error) {}
+    renderSnapshots();
+  }
+
+  function label(s, i) { return '#' + (snapshots.length - i) + ' · ' + s.model.replace(/^.*\//, '') + ' · ' + s.keys.length + 'q · ' + (s.tokens || '?') + ' tok'; }
+
+  var pickedA = false;
+  var pickedB = false;
+
+  function renderSnapshots() {
+    var a = $('snapA');
+    var b = $('snapB');
+    var keepA = a.value, keepB = b.value;
+    a.textContent = ''; b.textContent = '';
+    snapshots.forEach(function (s, i) {
+      [a, b].forEach(function (sel) {
+        var o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = label(s, i);
+        sel.appendChild(o);
+      });
+    });
+    if (snapshots.length) {
+      // a fresh run makes the newest the comparison and the one before it the
+      // baseline; a choice he made by hand is kept until he changes it again.
+      a.value = pickedA && keepA ? keepA : String(Math.min(1, snapshots.length - 1));
+      b.value = pickedB && keepB ? keepB : '0';
+      $('snapNote').textContent = snapshots.length + ' stored in this browser · newest first in the log above';
+      renderDiff();
+    } else {
+      $('snapNote').textContent = 'no snapshots yet — every run stores one';
+      $('diffTable').style.display = 'none';
+    }
+  }
+
+  function valueOf(answer) {
+    if (!answer) return null;
+    if (answer.noul !== undefined) return Number(answer.noul);
+    if (answer.score !== undefined) return Number(answer.score);
+    if (answer.choice !== undefined) return answer.choice;
+    return null;
+  }
+
+  function show(value) {
+    if (value === null || value === undefined) return '—';
+    return typeof value === 'number' ? (Number.isInteger(value) ? String(value) : value.toFixed(3)) : String(value);
+  }
+
+  function renderDiff() {
+    var A = snapshots[Number($('snapA').value)];
+    var B = snapshots[Number($('snapB').value)];
+    if (!A || !B) return;
+    var body = $('diff');
+    body.textContent = '';
+    var keys = {};
+    A.keys.concat(B.keys).forEach(function (k) { keys[k] = true; });
+    Object.keys(keys).forEach(function (k) {
+      var av = valueOf(A.answers[k]);
+      var bv = valueOf(B.answers[k]);
+      var tr = document.createElement('tr');
+      var delta = '—';
+      var cls = 'same';
+      if (av === null || bv === null) {
+        delta = av === null ? 'only in b' : 'only in a';
+        cls = 'same';
+      } else if (typeof av === 'number' && typeof bv === 'number') {
+        var d = bv - av;
+        delta = (d > 0 ? '+' : '') + d.toFixed(3);
+        cls = Math.abs(d) < 0.001 ? 'same' : (d > 0 ? 'up' : 'down');
+      } else if (av !== null && bv !== null) {
+        delta = av === bv ? 'same' : 'changed';
+        cls = av === bv ? 'same' : 'up';
+      }
+      [k, show(av), show(bv), delta].forEach(function (text, i) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        if (i === 0) td.className = 'n';
+        if (i === 3) td.className = 'delta ' + cls;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+    var sameState = A.stateText === B.stateText;
+    var meta = document.createElement('tr');
+    meta.innerHTML = '<td class="n">state · tokens · cost</td>'
+      + '<td>' + (sameState ? 'same' : 'changed') + ' · ' + (A.tokens || '?') + ' · $' + A.cost + '</td>'
+      + '<td>' + (sameState ? 'same' : 'changed') + ' · ' + (B.tokens || '?') + ' · $' + B.cost + '</td>'
+      + '<td class="delta same">' + (A.tokens && B.tokens ? (B.tokens - A.tokens > 0 ? '+' : '') + (B.tokens - A.tokens) + ' tok' : '—') + '</td>';
+    body.appendChild(meta);
+    $('diffTable').style.display = '';
+  }
+
+  $('snapA').addEventListener('change', function () { pickedA = true; renderDiff(); });
+  $('snapB').addEventListener('change', function () { pickedB = true; renderDiff(); });
+  $('clearSnaps').addEventListener('click', function () {
+    snapshots = [];
+    saveSnapshots();
+    $('diffTable').style.display = 'none';
+  });
+  $('dlSnaps').addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(snapshots, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'decisions-snapshots.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  });
+
+  function answerLine(data) {
+    var answers = (data && data.answers) || {};
+    return Object.keys(answers).map(function (k) {
+      var a = answers[k] || {};
+      if (a.noul !== undefined) return k + ' ' + Number(a.noul).toFixed(3);
+      if (a.choice !== undefined) return k + ' ' + a.choice;
+      if (a.score !== undefined) return k + ' ' + Number(a.score).toFixed(2);
+      return k + ' ?';
+    }).join(' · ');
+  }
+
+  // ---- result cards: the log every run and every ladder rung drops into -----
+  var CARDS = 'decisions.cards.v1';
+
+  function readCards() {
+    try {
+      var raw = localStorage.getItem(CARDS);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (error) { return []; }
+  }
+
+  var cards = readCards();
+
+  function saveCards() {
+    try { localStorage.setItem(CARDS, JSON.stringify(cards.slice(0, 200))); } catch (error) {}
+    renderAll();
+  }
+
+  function polarity(answers) {
+    var yes = 0;
+    var no = 0;
+    Object.keys(answers || {}).forEach(function (k) {
+      var a = answers[k] || {};
+      if (a.noul !== undefined) { if (Number(a.noul) >= 0.5) yes += 1; else no += 1; }
+    });
+    return { yes: yes, no: no };
+  }
+
+  function expectations() {
+    var out = {};
+    questionCards().forEach(function (card) {
+      var key = (card.querySelector('.qkey').value || '').trim() || 'question';
+      var raw = (card.querySelector('.qexp').value || '').trim();
+      if (raw) out[key] = raw;
+    });
+    return out;
+  }
+
+  function gradeOne(answer, expect) {
+    if (!answer) return null;
+    var e = String(expect).trim().toLowerCase();
+    if (answer.noul !== undefined) {
+      var yes = Number(answer.noul) >= 0.5;
+      if (['yes', 'true', '1', 'y'].indexOf(e) >= 0) return yes;
+      if (['no', 'false', '0', 'n'].indexOf(e) >= 0) return !yes;
+      return null;
+    }
+    if (answer.choice !== undefined) return String(answer.choice).toLowerCase() === e;
+    if (answer.score !== undefined) {
+      var n = Number(e);
+      return isNaN(n) ? null : Math.abs(Number(answer.score) - n) <= 0.5;
+    }
+    return null;
+  }
+
+  function gradeAll(answers, expected) {
+    var keys = Object.keys(expected || {});
+    var right = 0;
+    var graded = 0;
+    var wrong = [];
+    keys.forEach(function (key) {
+      var verdict = gradeOne((answers || {})[key], expected[key]);
+      if (verdict === null) return;
+      graded += 1;
+      if (verdict) right += 1;
+      else wrong.push(key + ' expected ' + expected[key]);
+    });
+    return graded ? { total: graded, right: right, wrong: wrong } : null;
+  }
+
+  function addCard(record) {
+    record.id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    record.at = record.at || new Date().toISOString();
+    cards.unshift(record);
+    saveCards();
+  }
+
+  // ---- the monitor ---------------------------------------------------------
+  var VIEW = 'decisions.views.v1';
+  var filters = { model: 'all', kind: 'all', verdict: 'all', search: '', tab: 'all' };
+  var sortCol = 'at';
+  var sortDir = -1;
+  var expanded = {};
+
+  function kindOf(card) {
+    if (card.rung) return 'ladder';
+    return card.kind || 'text';
+  }
+
+  function rowsOf() {
+    return cards.map(function (card) {
+      var total = card.graded ? card.graded.total : 0;
+      var right = card.graded ? card.graded.right : 0;
+      var kind = kindOf(card);
+      return {
+        id: card.id,
+        at: card.at || '',
+        model: card.model || 'unknown',
+        served: card.served || null,
+        kind: kind,
+        endpoint: (card.model || 'unknown') + ' / ' + kind,
+        chars: Number(card.chars) || 0,
+        tokens: Number(card.tokens) || 0,
+        cost: card.cost === null || card.cost === undefined ? 0 : Number(card.cost),
+        ms: Number(card.ms) || 0,
+        ok: Boolean(card.ok),
+        status: card.status === undefined || card.status === null ? 0 : card.status,
+        right: right,
+        total: total,
+        card: card
+      };
+    });
+  }
+
+  function getFiltered() {
+    return rowsOf().filter(function (r) {
+      if (filters.model !== 'all' && r.model !== filters.model) return false;
+      if (filters.kind !== 'all' && r.kind !== filters.kind) return false;
+      if (filters.tab !== 'all' && r.endpoint !== filters.tab) return false;
+      if (filters.verdict === 'answered' && !r.ok) return false;
+      if (filters.verdict === 'refused' && r.ok) return false;
+      if (filters.verdict === 'right' && !(r.total > 0 && r.right === r.total)) return false;
+      if (filters.verdict === 'wrong' && !(r.total > 0 && r.right < r.total)) return false;
+      if (filters.search) {
+        var hay = JSON.stringify(r.card).toLowerCase();
+        if (hay.indexOf(filters.search.toLowerCase()) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function getSorted(data) {
+    var col = sortCol;
+    var dir = sortDir;
+    return data.slice().sort(function (a, b) {
+      var va = a[col];
+      var vb = b[col];
+      if (va === null || va === undefined) va = '';
+      if (vb === null || vb === undefined) vb = '';
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+      return String(va).localeCompare(String(vb)) * dir;
+    });
+  }
+
+  function answerText(a) {
+    if (!a) return '—';
+    if (a.noul !== undefined) return Number(a.noul).toFixed(3) + ' (' + (Number(a.noul) >= 0.5 ? 'yes' : 'no') + ')';
+    if (a.choice !== undefined) return String(a.choice);
+    if (a.score !== undefined) return Number(a.score).toFixed(2);
+    return JSON.stringify(a);
+  }
+
+  function answersHtml(card) {
+    var qs = card.questions || {};
+    var keys = Object.keys(qs);
+    if (!keys.length) return '<div class="note">no questions recorded — refused before an answer frame</div>';
+    var html = '<table class="ans-table"><thead><tr><th>question</th><th>answer</th><th>expected</th><th></th></tr></thead><tbody>';
+    keys.forEach(function (k) {
+      var a = card.answers && card.answers[k];
+      var exp = card.expected && card.expected[k];
+      var v = exp ? gradeOne(a, exp) : null;
+      var badge = v === true ? '<span class="badge badge-ok">right</span>'
+        : v === false ? '<span class="badge badge-err">wrong</span>'
+        : '<span class="badge badge-dim">—</span>';
+      html += '<tr><td>' + esc(k) + '</td><td>' + esc(answerText(a)) + '</td><td>' + (exp ? esc(exp) : '—') + '</td><td>' + badge + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function renderTable() {
+    var data = getSorted(getFiltered());
+    var body = $('log-tbody');
+    $('row-count').textContent = data.length;
+    if (!data.length) {
+      body.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-muted);white-space:normal">'
+        + (cards.length ? 'No runs match these filters.' : 'No runs yet — send a test below, or drop a cards export above.')
+        + '</td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < data.length; i += 1) {
+      var r = data[i];
+      var card = r.card;
+      var hitPct = r.total > 0 ? Math.round(r.right / r.total * 100) : -1;
+      var hitClass = hitPct < 0 ? '' : hitPct === 100 ? 'hit-high' : hitPct >= 50 ? 'hit-mid' : 'hit-low';
+      var hitText = r.total > 0 ? r.right + '/' + r.total + ' (' + hitPct + '%)' : '—';
+      var isOpen = Boolean(expanded[r.id]);
+      var rowClass = r.ok ? '' : 'row-err';
+      var statusBadge = r.ok
+        ? '<span class="badge badge-ok">' + esc(r.status || 'ok') + '</span>'
+        : '<span class="badge badge-err">' + esc(r.status || 'net') + '</span>';
+      var kindBadge = '<span class="badge ' + (r.kind === 'ladder' ? 'badge-warn' : r.kind === 'text' ? 'badge-accent' : 'badge-dim') + '">' + esc(r.kind) + '</span>';
+      var when = r.at ? String(r.at).slice(11, 19) : '—';
+      html += '<tr data-key="' + esc(r.id) + '" class="' + (isOpen ? 'expanded ' : '') + rowClass + '" title="' + esc(r.at) + '">';
+      html += '<td>' + esc(when) + '</td>';
+      html += '<td style="font-size:10px" title="' + esc(r.model) + '">' + esc(shortModel(r.model)) + '</td>';
+      html += '<td>' + kindBadge + '</td>';
+      html += '<td>' + fmtNum(r.chars) + '</td>';
+      html += '<td>' + fmtNum(r.tokens) + '</td>';
+      html += '<td class="hit-rate ' + hitClass + '">' + hitText + '</td>';
+      html += '<td>' + fmtCost(r.cost) + '</td>';
+      html += '<td>' + fmtLat(r.ms) + '</td>';
+      html += '<td>' + statusBadge + '</td>';
+      html += '</tr>';
+      if (isOpen) {
+        var err = card.error;
+        html += '<tr class="detail-row"><td colspan="9"><div class="detail-content">';
+        html += '<div class="detail-section"><div class="detail-section-title">Answers</div>' + answersHtml(card) + '</div>';
+        html += '<div class="detail-section"><div class="detail-section-title">Meta</div>';
+        html += '<div class="detail-field"><span class="fk">served</span><span class="fv">' + esc(card.served || '—') + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">at</span><span class="fv">' + esc(card.at || '—') + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">state</span><span class="fv">' + (card.chars ? card.chars + ' chars' : '—') + (card.rung ? ' · rung ' + esc(card.rung) : '') + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">tokens</span><span class="fv">' + (card.tokens || '—') + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">cost</span><span class="fv">' + fmtCost(card.cost) + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">latency</span><span class="fv">' + fmtLat(card.ms) + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">recipe</span><span class="fv">' + esc(card.recipe || '—') + '</span></div>';
+        html += '<div class="detail-field"><span class="fk">id</span><span class="fv">' + esc(card.id) + '</span></div>';
+        if (err) {
+          html += '<div class="detail-section-title" style="margin-top:8px">Error</div>';
+          html += '<div class="detail-error">' + esc(err.code || 'error') + ' — ' + esc(err.message || '') + '</div>';
+        }
+        html += '<div class="detail-section-title" style="margin-top:8px">Summary</div>';
+        html += '<div class="detail-json" style="max-height:90px">' + esc(card.summary || '—') + '</div>';
+        html += '</div>';
+        html += '</div></td></tr>';
+      }
+    }
+    body.innerHTML = html;
+  }
+
+  function renderMetrics() {
+    var data = getFiltered();
+    var total = data.length;
+    var ok = data.filter(function (r) { return r.ok; }).length;
+    var err = total - ok;
+    var latSum = 0, latN = 0, costSum = 0, costN = 0, tokSum = 0, tokN = 0;
+    var right = 0, graded = 0;
+    data.forEach(function (r) {
+      if (r.ms) { latSum += r.ms; latN += 1; }
+      if (r.cost) { costSum += r.cost; costN += 1; }
+      if (r.tokens) { tokSum += r.tokens; tokN += 1; }
+      right += r.right;
+      graded += r.total;
+    });
+    var successRate = total ? ok / total * 100 : 0;
+    var passRate = graded ? right / graded * 100 : 0;
+    var avgLat = latN ? latSum / latN : 0;
+    var avgCost = costN ? costSum / costN : 0;
+    $('hdr-total').textContent = total;
+    $('hdr-ok').textContent = ok;
+    $('hdr-err').textContent = err;
+    $('hdr-lat').textContent = latN ? (avgLat / 1000).toFixed(2) + 's' : '—';
+    $('hdr-cost').textContent = costN ? fmtCost(avgCost) : '—';
+    $('m-success').textContent = total ? successRate.toFixed(1) + '%' : '—';
+    $('m-success-sub').textContent = ok + ' of ' + total;
+    $('m-graded').textContent = graded ? passRate.toFixed(1) + '%' : '—';
+    $('m-graded-sub').textContent = graded ? right + '/' + graded + ' questions' : 'no expectations set';
+    $('m-latency').textContent = latN ? (avgLat / 1000).toFixed(2) : '—';
+    $('m-cost').textContent = costN ? fmtCost(avgCost) : '—';
+    $('m-tokens').textContent = tokN ? fmtNum(tokSum / tokN) : '—';
+    $('m-error').textContent = total ? (err / total * 100).toFixed(1) + '%' : '—';
+    $('m-error-sub').textContent = err + ' refused';
+  }
+
+  function renderEndpointTabs() {
+    var groups = {};
+    rowsOf().forEach(function (r) {
+      if (!groups[r.endpoint]) groups[r.endpoint] = { total: 0, ok: 0 };
+      groups[r.endpoint].total += 1;
+      if (r.ok) groups[r.endpoint].ok += 1;
+    });
+    var html = '<div class="endpoint-tab ' + (filters.tab === 'all' ? 'active' : '') + '" data-tab="all">All <span class="tab-count">' + cards.length + '</span></div>';
+    Object.keys(groups).sort().forEach(function (ep) {
+      var g = groups[ep];
+      html += '<div class="endpoint-tab ' + (filters.tab === ep ? 'active' : '') + '" data-tab="' + esc(ep) + '" title="' + esc(ep) + '">'
+        + esc(shortModel(ep.split(' / ')[0])) + ' / ' + esc(ep.split(' / ')[1]) + ' <span class="tab-count">' + g.total + ' (' + g.ok + ')</span></div>';
+    });
+    $('endpoint-tabs').innerHTML = html;
+  }
+
+  function renderFilterOptions() {
+    var models = [];
+    var kinds = [];
+    var seen = {};
+    rowsOf().forEach(function (r) {
+      if (!seen['m:' + r.model]) { seen['m:' + r.model] = true; models.push(r.model); }
+      if (!seen['k:' + r.kind]) { seen['k:' + r.kind] = true; kinds.push(r.kind); }
+    });
+    var modelSel = $('f-model');
+    var keepModel = filters.model;
+    modelSel.innerHTML = '<option value="all">All</option>';
+    models.sort().forEach(function (m) { modelSel.innerHTML += '<option value="' + esc(m) + '">' + esc(m) + '</option>'; });
+    var modelKeep = models.indexOf(keepModel) >= 0 ? keepModel : 'all';
+    if (modelKeep !== filters.model) filters.model = 'all';
+    modelSel.value = modelKeep;
+    var kindSel = $('f-kind');
+    kindSel.innerHTML = '<option value="all">All</option>';
+    kinds.sort().forEach(function (k) { kindSel.innerHTML += '<option value="' + esc(k) + '">' + esc(k) + '</option>'; });
+    var kindKeep = kinds.indexOf(filters.kind) >= 0 ? filters.kind : 'all';
+    if (kindKeep !== filters.kind) filters.kind = 'all';
+    kindSel.value = kindKeep;
+  }
+
+  function renderModelDiff() {
+    var data = getFiltered();
+    var models = [];
+    var seen = {};
+    data.forEach(function (r) { if (!seen[r.model]) { seen[r.model] = true; models.push(r.model); } });
+    if (models.length < 1) {
+      $('model-diff').innerHTML = '<div class="note">no runs yet — nothing to compare</div>';
+      return;
+    }
+    var labels = ['Calls', 'Answered', 'Rate', 'Right%', 'Avg Lat', 'Avg Cost'];
+    var html = '<table class="comp-table"><thead><tr><th>Metric</th>';
+    models.forEach(function (m) { html += '<th title="' + esc(m) + '">' + esc(shortModel(m)) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    labels.forEach(function (lab, index) {
+      html += '<tr><td>' + lab + '</td>';
+      models.forEach(function (m) {
+        var subset = data.filter(function (r) { return r.model === m; });
+        var ok = subset.filter(function (r) { return r.ok; }).length;
+        var right = subset.reduce(function (s, r) { return s + r.right; }, 0);
+        var graded = subset.reduce(function (s, r) { return s + r.total; }, 0);
+        var latSum = 0, latN = 0, costSum = 0, costN = 0;
+        subset.forEach(function (r) {
+          if (r.ms) { latSum += r.ms; latN += 1; }
+          if (r.cost) { costSum += r.cost; costN += 1; }
+        });
+        var val = '—';
+        if (index === 0) val = String(subset.length);
+        else if (index === 1) val = String(ok);
+        else if (index === 2) val = subset.length ? (ok / subset.length * 100).toFixed(1) + '%' : '—';
+        else if (index === 3) val = graded ? (right / graded * 100).toFixed(1) + '%' : '—';
+        else if (index === 4) val = latN ? (latSum / latN / 1000).toFixed(2) + 's' : '—';
+        else if (index === 5) val = costN ? fmtCost(costSum / costN) : '—';
+        html += '<td>' + esc(val) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    $('model-diff').innerHTML = html;
+  }
+
+  function renderKindDiff() {
+    var data = getFiltered();
+    var kinds = [];
+    var seen = {};
+    data.forEach(function (r) { if (!seen[r.kind]) { seen[r.kind] = true; kinds.push(r.kind); } });
+    if (kinds.length < 1) {
+      $('kind-diff').innerHTML = '<div class="note">no runs yet — nothing to compare</div>';
+      return;
+    }
+    var labels = ['Calls', 'Rate', 'Right%', 'Avg Chars', 'Avg Tok'];
+    var html = '<table class="comp-table"><thead><tr><th>Metric</th>';
+    kinds.forEach(function (k) { html += '<th>' + esc(k) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    labels.forEach(function (lab, index) {
+      html += '<tr><td>' + lab + '</td>';
+      kinds.forEach(function (k) {
+        var subset = data.filter(function (r) { return r.kind === k; });
+        var ok = subset.filter(function (r) { return r.ok; }).length;
+        var right = subset.reduce(function (s, r) { return s + r.right; }, 0);
+        var graded = subset.reduce(function (s, r) { return s + r.total; }, 0);
+        var chars = subset.reduce(function (s, r) { return s + r.chars; }, 0);
+        var toks = subset.reduce(function (s, r) { return s + r.tokens; }, 0);
+        var n = subset.length || 1;
+        var val = '—';
+        if (index === 0) val = String(subset.length);
+        else if (index === 1) val = subset.length ? (ok / subset.length * 100).toFixed(1) + '%' : '—';
+        else if (index === 2) val = graded ? (right / graded * 100).toFixed(1) + '%' : '—';
+        else if (index === 3) val = subset.length ? fmtNum(chars / n) : '—';
+        else if (index === 4) val = subset.length ? fmtNum(toks / n) : '—';
+        html += '<td>' + esc(val) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    $('kind-diff').innerHTML = html;
+  }
+
+  function barRow(label, pct, cls) {
+    return '<div class="bar-row"><span class="bar-label" title="' + esc(label) + '">' + esc(label) + '</span>'
+      + '<div class="bar-track"><div class="bar-fill ' + cls + '" style="width:' + Math.max(0, Math.min(100, pct)) + '%"></div></div>'
+      + '<span class="bar-pct">' + pct.toFixed(1) + '%</span></div>';
+  }
+
+  function renderAccuracy() {
+    var data = getFiltered();
+    if (!data.length) {
+      $('accuracy-bars').innerHTML = '<div class="note">no runs yet — nothing measured</div>';
+      return;
+    }
+    var models = [];
+    var seen = {};
+    data.forEach(function (r) { if (!seen[r.model]) { seen[r.model] = true; models.push(r.model); } });
+    var html = '';
+    models.forEach(function (m) {
+      var subset = data.filter(function (r) { return r.model === m; });
+      var ok = subset.filter(function (r) { return r.ok; }).length;
+      var rate = subset.length ? ok / subset.length * 100 : 0;
+      html += barRow(shortModel(m), rate, rate >= 80 ? 'ok' : rate >= 50 ? 'warn' : 'err');
+    });
+    var allOk = data.filter(function (r) { return r.ok; }).length;
+    var allRate = allOk / data.length * 100;
+    html += '<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px">'
+      + barRow('Overall answered', allRate, allRate >= 80 ? 'ok' : allRate >= 50 ? 'warn' : 'err')
+      + '</div>';
+    var graded = data.filter(function (r) { return r.total > 0; });
+    if (graded.length) {
+      html += '<div class="note" style="margin-top:10px;text-transform:uppercase;letter-spacing:.5px">graded right</div>';
+      var byModel = {};
+      graded.forEach(function (r) {
+        if (!byModel[r.model]) byModel[r.model] = { right: 0, total: 0 };
+        byModel[r.model].right += r.right;
+        byModel[r.model].total += r.total;
+      });
+      Object.keys(byModel).forEach(function (m) {
+        var g = byModel[m];
+        var pct = g.total ? g.right / g.total * 100 : 0;
+        html += barRow(shortModel(m), pct, pct >= 80 ? 'ok' : pct >= 50 ? 'warn' : 'err');
+      });
+    }
+    $('accuracy-bars').innerHTML = html;
+  }
+
+  function renderPatterns() {
+    var data = getFiltered();
+    var el = $('pattern-list');
+    var wins = data.filter(function (r) { return r.total > 0 && r.right === r.total; });
+    var html = '';
+    if (!wins.length) {
+      html += '<div class="note">No all-right runs yet — set an expected answer on a question and a pass lands here.</div>';
+    } else {
+      var groups = {};
+      wins.forEach(function (r) {
+        var key = r.model + '||' + r.kind;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(r);
+      });
+      Object.keys(groups).forEach(function (key) {
+        var group = groups[key];
+        var parts = key.split('||');
+        var model = parts[0];
+        var kind = parts[1];
+        var chars = {};
+        var costSum = 0, costN = 0, msSum = 0, msN = 0;
+        group.forEach(function (r) {
+          chars[r.chars] = (chars[r.chars] || 0) + 1;
+          if (r.cost) { costSum += r.cost; costN += 1; }
+          if (r.ms) { msSum += r.ms; msN += 1; }
+        });
+        var topChars = Object.keys(chars).sort(function (a, b) { return chars[b] - chars[a]; })[0];
+        var right = group.reduce(function (s, r) { return s + r.right; }, 0);
+        var total = group.reduce(function (s, r) { return s + r.total; }, 0);
+        var config = JSON.stringify({ model: model, kind: kind, chars: Number(topChars) });
+        html += '<div class="pattern-card">';
+        html += '<div class="pattern-card-header"><span class="pattern-card-title">' + esc(shortModel(model)) + ' / ' + esc(kind) + '</span>'
+          + '<span class="pattern-card-badge badge-ok">' + group.length + ' clean · ' + right + '/' + total + '</span></div>';
+        html += '<div class="pattern-card-body">';
+        html += '<span class="pk">state_chars:</span> <span class="pv">' + fmtNum(topChars) + '</span> <span style="color:var(--text-muted)">(' + chars[topChars] + '/' + group.length + ')</span><br>';
+        html += '<span class="pk">avg_latency:</span> <span class="pv">' + (msN ? (msSum / msN / 1000).toFixed(2) + 's' : '—') + '</span><br>';
+        html += '<span class="pk">avg_cost:</span> <span class="pv">' + (costN ? fmtCost(costSum / costN) : '—') + '</span>';
+        html += '</div>';
+        html += '<div class="pattern-card-actions"><button class="copy-btn" data-copy="' + esc(config) + '">Copy Config</button></div>';
+        html += '</div>';
+      });
+    }
+    var errors = {};
+    data.forEach(function (r) {
+      var err = r.card.error;
+      if (!err) return;
+      var key = String(err.code || 'error') + ' — ' + String(err.message || '').slice(0, 160);
+      if (!errors[key]) errors[key] = 0;
+      errors[key] += 1;
+    });
+    var keys = Object.keys(errors);
+    if (keys.length) {
+      html += '<div class="note" style="margin-top:12px;text-transform:uppercase;letter-spacing:.5px">error patterns</div>';
+      keys.forEach(function (msg) {
+        html += '<div class="pattern-card" style="border-left:3px solid var(--error)">';
+        html += '<div class="pattern-card-header"><span class="pattern-card-title" style="color:var(--error)">Error Pattern</span>'
+          + '<span class="pattern-card-badge badge-err">' + errors[msg] + '×</span></div>';
+        html += '<div class="pattern-card-body">' + esc(msg.length > 120 ? msg.slice(0, 120) + '…' : msg) + '</div>';
+        html += '<div class="pattern-card-actions"><button class="copy-btn" data-copy="' + esc(msg) + '">Copy Error</button></div>';
+        html += '</div>';
+      });
+    }
+    el.innerHTML = html;
+  }
+
+  $('pattern-list').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.copy-btn');
+    if (!btn) return;
+    var text = btn.getAttribute('data-copy') || '';
+    var said = btn.textContent;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'Copied!';
+        setTimeout(function () { btn.textContent = said; }, 1500);
+      }).catch(function () { btn.textContent = 'Failed'; });
+    }
+  });
+
+  function renderSessions() {
+    var sel = $('session-list');
+    var keep = sel.value;
+    var list = readViews();
+    sel.innerHTML = '<option value="">— saved sessions —</option>';
+    Object.keys(list).forEach(function (name) {
+      var o = document.createElement('option');
+      o.value = name;
+      o.textContent = name;
+      sel.appendChild(o);
+    });
+    sel.value = list[keep] ? keep : '';
+  }
+
+  function readViews() {
+    try {
+      var raw = localStorage.getItem(VIEW);
+      var list = raw ? JSON.parse(raw) : {};
+      return list && typeof list === 'object' && !Array.isArray(list) ? list : {};
+    } catch (error) { return {}; }
+  }
+
+  function writeViews(list) {
+    try { localStorage.setItem(VIEW, JSON.stringify(list)); } catch (error) {}
+    renderSessions();
+  }
+
+  function saveView(name) {
+    name = (name || '').trim();
+    if (!name) { $('upload-status').textContent = 'name the view first'; $('upload-status').className = 'upload-status'; return; }
+    var list = readViews();
+    list[name] = { filters: filters, sortCol: sortCol, sortDir: sortDir };
+    writeViews(list);
+    $('session-name').value = '';
+    $('upload-status').textContent = 'saved view: ' + name;
+    $('upload-status').className = 'upload-status loaded';
+  }
+
+  function applyView(name) {
+    var list = readViews();
+    var view = list[name];
+    if (!view) return;
+    filters = view.filters || filters;
+    sortCol = view.sortCol || 'at';
+    sortDir = view.sortDir || -1;
+    $('f-search').value = filters.search || '';
+    $('f-verdict').value = filters.verdict || 'all';
+    renderAll();
+  }
+
+  function renderAll() {
+    renderEndpointTabs();
+    renderFilterOptions();
+    renderTable();
+    renderMetrics();
+    renderModelDiff();
+    renderKindDiff();
+    renderAccuracy();
+    renderPatterns();
+    renderSessions();
+  }
+
+  $('btn-save').addEventListener('click', function () { saveView($('session-name').value || ('view ' + (Object.keys(readViews()).length + 1))); });
+  $('btn-load').addEventListener('click', function () { applyView($('session-list').value); });
+  $('btn-clear').addEventListener('click', function () {
+    filters = { model: 'all', kind: 'all', verdict: 'all', search: '', tab: 'all' };
+    $('f-search').value = '';
+    $('f-verdict').value = 'all';
+    renderAll();
+  });
+
+  $('f-model').addEventListener('change', function (ev) { filters.model = ev.target.value; renderTable(); renderMetrics(); renderModelDiff(); renderKindDiff(); renderAccuracy(); renderPatterns(); });
+  $('f-kind').addEventListener('change', function (ev) { filters.kind = ev.target.value; renderTable(); renderMetrics(); renderModelDiff(); renderKindDiff(); renderAccuracy(); renderPatterns(); });
+  $('f-verdict').addEventListener('change', function (ev) { filters.verdict = ev.target.value; renderTable(); renderMetrics(); renderModelDiff(); renderKindDiff(); renderAccuracy(); renderPatterns(); });
+  $('f-search').addEventListener('input', function (ev) { filters.search = ev.target.value; renderTable(); renderMetrics(); renderModelDiff(); renderKindDiff(); renderAccuracy(); renderPatterns(); });
+
+  $('endpoint-tabs').addEventListener('click', function (ev) {
+    var tab = ev.target.closest('.endpoint-tab');
+    if (!tab) return;
+    filters.tab = tab.getAttribute('data-tab');
+    renderEndpointTabs();
+    renderTable();
+    renderMetrics();
+    renderModelDiff();
+    renderKindDiff();
+    renderAccuracy();
+    renderPatterns();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('th[data-sort]'), function (th) {
+    th.addEventListener('click', function () {
+      var col = th.getAttribute('data-sort');
+      if (sortCol === col) sortDir *= -1;
+      else { sortCol = col; sortDir = 1; }
+      Array.prototype.forEach.call(document.querySelectorAll('th[data-sort]'), function (other) {
+        other.classList.toggle('sorted', other === th);
+      });
+      renderTable();
+    });
+  });
+
+  $('log-tbody').addEventListener('click', function (ev) {
+    var tr = ev.target.closest('tr');
+    if (!tr || tr.classList.contains('detail-row')) return;
+    var key = tr.getAttribute('data-key');
+    if (!key) return;
+    if (expanded[key]) delete expanded[key];
+    else expanded[key] = true;
+    renderTable();
+  });
+
+  function downloadCards() {
+    var blob = new Blob([JSON.stringify(cards, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'decisions-cards.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  $('btn-download').addEventListener('click', downloadCards);
+
+  $('btn-save-session').addEventListener('click', function () { saveView($('session-name').value); });
+  $('btn-load-session').addEventListener('click', function () { applyView($('session-list').value); });
+  $('btn-del-session').addEventListener('click', function () {
+    var name = $('session-list').value;
+    if (!name) return;
+    var list = readViews();
+    delete list[name];
+    writeViews(list);
+    $('upload-status').textContent = 'deleted view: ' + name;
+    $('upload-status').className = 'upload-status';
+  });
+
+  // ---- import: a cards export, or a CSV of runs ---------------------------
+  function parseCSVLine(line) {
+    var result = [];
+    var current = '';
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i += 1) {
+      var ch = line[i];
+      if (inQuotes) {
+        if (ch === '"' && line[i + 1] === '"') { current += '"'; i += 1; }
+        else if (ch === '"') inQuotes = false;
+        else current += ch;
+      } else if (ch === '"') inQuotes = true;
+      else if (ch === ',') { result.push(current.trim()); current = ''; }
+      else current += ch;
+    }
+    result.push(current.trim());
+    return result;
+  }
+
+  function cardFromCsv(row) {
+    var right = Number(row.right) || 0;
+    var total = Number(row.total) || 0;
+    var ok = row.ok === 'true' || row.ok === 'True' || row.ok === '1' || Number(row.status) === 200;
+    return {
+      id: row.id || ('csv' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36)),
+      at: row.at || row.timestamp || new Date().toISOString(),
+      model: row.model || 'unknown',
+      kind: row.kind || 'text',
+      chars: Number(row.chars) || 0,
+      tokens: Number(row.tokens) || 0,
+      cost: row.cost === '' || row.cost === undefined ? null : Number(row.cost),
+      ms: Number(row.ms) || 0,
+      status: Number(row.status) || (ok ? 200 : 0),
+      ok: ok,
+      summary: row.summary || '',
+      answers: null,
+      expected: null,
+      questions: null,
+      graded: total ? { total: total, right: right, wrong: [] } : null,
+      error: ok ? null : { code: row.error_code || 'imported', message: row.error_message || '' }
+    };
+  }
+
+  function importCards(list, name) {
+    var added = 0;
+    list.forEach(function (card) {
+      if (!card || !card.model) return;
+      if (card.id && cards.some(function (c) { return c.id === card.id; })) return;
+      if (!card.id) card.id = 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+      if (!card.at) card.at = new Date().toISOString();
+      cards.push(card);
+      added += 1;
+    });
+    cards.sort(function (x, y) { return String(y.at).localeCompare(String(x.at)); });
+    saveCards();
+    $('upload-status').textContent = 'Imported ' + added + ' of ' + list.length + ' runs' + (name ? ' from ' + name : '');
+    $('upload-status').className = 'upload-status ' + (added ? 'loaded' : '');
+  }
+
+  function loadLog(file) {
+    var status = $('upload-status');
+    status.textContent = 'Loading ' + file.name + '…';
+    status.className = 'upload-status';
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      try {
+        var content = String(ev.target.result || '');
+        var trimmed = content.trim();
+        if (file.name.slice(-5).toLowerCase() === '.json' || trimmed.charAt(0) === '[' || trimmed.charAt(0) === '{') {
+          var data = JSON.parse(trimmed);
+          var list = Array.isArray(data) ? data : (data && Array.isArray(data.cards) ? data.cards : [data]);
+          importCards(list, file.name);
+        } else {
+          var lines = trimmed.split('\n').filter(function (line) { return line.trim(); });
+          if (lines.length < 2) throw new Error('need a header row and at least one run');
+          var headers = parseCSVLine(lines[0]);
+          var rows = [];
+          for (var i = 1; i < lines.length; i += 1) {
+            var vals = parseCSVLine(lines[i]);
+            var row = {};
+            headers.forEach(function (h, idx) { row[h] = vals[idx] === undefined ? '' : vals[idx]; });
+            rows.push(cardFromCsv(row));
+          }
+          importCards(rows, file.name);
+        }
+      } catch (error) {
+        status.textContent = 'Import failed: ' + (error && error.message ? error.message : 'bad file');
+        status.className = 'upload-status bad';
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  var zone = $('upload-zone');
+  $('file-input').addEventListener('change', function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (file) loadLog(file);
+    ev.target.value = '';
+  });
+  zone.addEventListener('dragover', function (ev) { ev.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', function () { zone.classList.remove('dragover'); });
+  zone.addEventListener('drop', function (ev) {
+    ev.preventDefault();
+    zone.classList.remove('dragover');
+    var file = ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (file) loadLog(file);
+  });
+
+  $('send').addEventListener('click', async function () {
+    var payload = body();
+    var started = Date.now();
+    $('send').disabled = true;
+    $('status').textContent = 'sending…';
+    $('out').textContent = '—';
+    try {
+      var res = await fetch('/api/decisions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      var data = await res.json().catch(function () { return null; });
+      var ms = Date.now() - started;
+      var usage = (data && data.usage) || {};
+      var cost = usage.cost;
+      var tokens = usage.input_tokens;
+      var said = answerLine(data);
+      var err = data && data.error ? String(data.error.code || data.error.message || 'error') : '';
+      $('out').textContent = JSON.stringify(data, null, 2);
+      $('status').innerHTML = '<b class="' + (res.ok ? 'ok' : 'err') + '">' + res.status + '</b> · ' + ms + ' ms'
+        + (data && data.model ? ' · <b>' + esc(data.model) + '</b>' : '')
+        + (said ? ' · ' + esc(said) : '')
+        + (err ? ' · <span class="err">' + esc(err) + '</span>' : '')
+        + (cost !== undefined && cost !== null ? ' · $' + cost : '');
+
+      var text = stateText();
+      var qCount = Object.keys(payload.questions).length;
+      var perK = cost && text.length ? '$' + (cost / (text.length / 1000)).toFixed(6) : '—';
+      $('lever').innerHTML = '<div>state <b>' + text.length + '</b> chars</div>'
+        + '<div>questions <b>' + qCount + '</b></div>'
+        + (tokens ? '<div>input tokens <b>' + tokens + '</b></div>' : '')
+        + (cost !== undefined && cost !== null ? '<div>this call <b>$' + cost + '</b></div>' : '')
+        + '<div>per 1k chars <b>' + perK + '</b></div>'
+        + (tokens && cost ? '<div>per 1k tokens <b>$' + (cost / (tokens / 1000)).toFixed(6) + '</b></div>' : '');
+
+      var expected = expectations();
+      var graded = gradeAll(data && data.answers, expected);
+      if (graded) said = said + ' · ' + graded.right + '/' + graded.total + ' right';
+
+      addCard({
+        ok: Boolean(res.ok && data && data.answers),
+        status: res.status,
+        model: payload.model,
+        served: (data && data.model) || null,
+        kind: typeof payload.state === 'string' ? 'text' : (attachment ? attachment.kind : 'text'),
+        chars: text.length,
+        tokens: tokens || null,
+        cost: cost === undefined || cost === null ? null : cost,
+        ms: ms,
+        summary: said || '',
+        answers: (data && data.answers) || null,
+        error: data && data.error ? data.error : (res.ok ? null : { code: 'http_' + res.status, message: '' }),
+        questions: payload.questions,
+        expected: expected,
+        graded: graded,
+        recipe: walk.recipe ? walk.recipe.title : null,
+        stateHead: text.slice(0, 200)
+      });
+
+      if (res.ok && data && data.answers) {
+        snapshots.unshift({
+          at: new Date().toISOString(),
+          model: payload.model,
+          served: data.model || payload.model,
+          stateText: text,
+          attachment: attachment ? attachment.label : null,
+          questions: payload.questions,
+          keys: Object.keys(payload.questions),
+          answers: data.answers,
+          tokens: tokens || null,
+          cost: cost === undefined || cost === null ? null : cost,
+          ms: ms
+        });
+        pickedA = false;
+        pickedB = false;
+        saveSnapshots();
+      }
+      $('sentWrap').style.display = '';
+      $('sent').textContent = preview();
+    } catch (error) {
+      addCard({
+        ok: false,
+        status: 'net',
+        model: payload.model,
+        kind: typeof payload.state === 'string' ? 'text' : 'file',
+        chars: stateText().length,
+        questions: payload.questions,
+        error: { code: 'client', message: error && error.message ? error.message : String(error) },
+        summary: ''
+      });
+      $('status').innerHTML = '<b class="err">failed</b> · ' + esc(error && error.message ? error.message : String(error));
+    } finally {
+      $('send').disabled = false;
+    }
+  });
+
+  // ---- state from files ----------------------------------------------------
+  // A codebase snapshot is just text under headers; what matters is that the
+  // headers survive so an answer can name the file it came from.
+  $('files').addEventListener('change', function (ev) {
+    var files = Array.prototype.slice.call(ev.target.files || []);
+    if (!files.length) return;
+    var CAP = 1500000;
+    var out = [];
+    var left = CAP;
+    var cut = 0;
+    var i = 0;
+    function finish() {
+      $('state').value = out.join('\n');
+      info();
+      $('filesNote').textContent = files.length + ' file(s) read · ' + $('state').value.length + ' chars'
+        + (cut ? ' · ' + cut + ' cut at the 1.5M cap' : '');
+    }
+    function next() {
+      if (i >= files.length || left <= 0) { finish(); return; }
+      var file = files[i];
+      i += 1;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var piece = '--- ' + file.name + ' ---\n' + String(reader.result || '') + '\n';
+        if (piece.length > left) { piece = piece.slice(0, left); cut += 1; }
+        left -= piece.length;
+        out.push(piece);
+        next();
+      };
+      reader.onerror = function () { next(); };
+      reader.readAsText(file);
+    }
+    next();
+  });
+
+  $('clearState').addEventListener('click', function () {
+    $('state').value = '';
+    $('files').value = '';
+    $('filesNote').textContent = 'state emptied';
+    info();
+  });
+
+  // ---- saved question sets -------------------------------------------------
+  // The questions are the work; a set is the thing worth keeping.
+  var SETS = 'decisions.questionsets.v1';
+  function readSets() {
+    try {
+      var raw = localStorage.getItem(SETS);
+      var list = raw ? JSON.parse(raw) : null;
+      return Array.isArray(list) ? list : null;
+    } catch (error) { return null; }
+  }
+  var FORM_QS = [
+    { key: 'case_number', type: 'noul', instructions: 'Does the form have a field labelled CASE NUMBER?' },
+    { key: 'form_kind', type: 'choice', instructions: 'What kind of form is this?', criteria: 'name_change: A petition to change a person\'s name.\nsmall_claims: A claim for a small money amount.\ndivorce: A marital dissolution.\nrestraining: A protective order request.\nother: None of these.' },
+    { key: 'checkboxes', type: 'noul', instructions: 'Are there yes/no checkbox pairs?' },
+    { key: 'signature', type: 'noul', instructions: 'Is there a signature line near the bottom?' }
+  ];
+  var CODE_QS = [
+    { key: 'route_owner', type: 'choice', instructions: 'Which file defines the /lab route?', criteria: 'src/worker.js: the Worker entry.\nsrc/lab.js: the bench page.\nsrc/dial.js: the dial page.' },
+    { key: 'key_exposed', type: 'noul', instructions: 'Does any browser-side code hold the OpenRouter key?' },
+    { key: 'risk', type: 'score', instructions: 'How risky is this state for the live dock?', criteria: 'No dock code touched\nDock code present but unchanged\nDock behaviour changed\nDock broken' }
+  ];
+  var sets = readSets();
+  if (!sets) {
+    sets = [
+      { name: 'form -> schema', questions: FORM_QS },
+      { name: 'codebase transition', questions: CODE_QS }
+    ];
+    try { localStorage.setItem(SETS, JSON.stringify(sets)); } catch (error) {}
+  }
+
+  function renderSets() {
+    var sel = $('setsSel');
+    var keep = sel.value;
+    sel.textContent = '';
+    var blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = 'saved sets…';
+    sel.appendChild(blank);
+    sets.forEach(function (set, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = set.name + ' · ' + set.questions.length + 'q';
+      sel.appendChild(o);
+    });
+    if (keep) sel.value = keep;
+  }
+
+  function writeSets() {
+    try { localStorage.setItem(SETS, JSON.stringify(sets)); } catch (error) {}
+    renderSets();
+  }
+
+  $('saveSet').addEventListener('click', function () {
+    var name = ($('setName').value || '').trim();
+    if (!name) { $('hint').textContent = 'name the set first'; return; }
+    var current = questionCards().map(function (card) {
+      return {
+        key: card.querySelector('.qkey').value,
+        type: card.querySelector('.qtype').value,
+        instructions: card.querySelector('.qinst').value,
+        criteria: card.querySelector('.qcrit').value,
+        expect: card.querySelector('.qexp').value
+      };
+    });
+    var at = -1;
+    sets.forEach(function (set, i) { if (set.name === name) at = i; });
+    if (at >= 0) sets[at] = { name: name, questions: current };
+    else sets.unshift({ name: name, questions: current });
+    writeSets();
+    $('setName').value = '';
+    $('hint').textContent = 'set saved: ' + name;
+    setTimeout(function () { $('hint').textContent = ''; }, 1600);
+  });
+
+  $('setsSel').addEventListener('change', function () {
+    var set = sets[Number($('setsSel').value)];
+    if (!set) return;
+    setQuestions(set.questions);
+    $('setName').value = set.name;
+    $('status').textContent = 'loaded set: ' + set.name;
+  });
+
+  $('delSet').addEventListener('click', function () {
+    var at = Number($('setsSel').value);
+    if (!sets[at] && $('setsSel').value === '') { $('hint').textContent = 'pick a set to delete'; return; }
+    var name = sets[at].name;
+    sets.splice(at, 1);
+    writeSets();
+    $('hint').textContent = 'deleted: ' + name;
+    setTimeout(function () { $('hint').textContent = ''; }, 1600);
+  });
+
+  // ---- a form drawn here, so the image case needs no file ------------------
+  function formImage() {
+    var c = document.createElement('canvas');
+    c.width = 1000;
+    c.height = 1300;
+    var g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = '#000';
+    g.fillStyle = '#000';
+    g.lineWidth = 2;
+    g.strokeRect(40, 40, 920, 1220);
+    g.font = '13px serif';
+    g.fillText('ATTORNEY OR PARTY WITHOUT ATTORNEY (Name, State Bar number, and address):', 60, 80);
+    for (var i = 0; i < 3; i += 1) {
+      g.beginPath(); g.moveTo(60, 105 + i * 22); g.lineTo(620, 105 + i * 22); g.stroke();
+    }
+    g.strokeRect(660, 62, 280, 92);
+    g.font = '12px serif';
+    g.fillText('FOR COURT USE ONLY', 680, 88);
+    g.font = 'bold 15px serif';
+    g.fillText('SUPERIOR COURT OF CALIFORNIA, COUNTY OF LOS ANGELES', 60, 200);
+    g.font = '13px serif';
+    g.fillText('PETITIONER:', 60, 250);
+    g.beginPath(); g.moveTo(155, 252); g.lineTo(520, 252); g.stroke();
+    g.fillText('CASE NUMBER:', 600, 250);
+    g.beginPath(); g.moveTo(720, 252); g.lineTo(940, 252); g.stroke();
+    g.font = 'bold 18px serif';
+    g.fillText('PETITION FOR CHANGE OF NAME', 250, 320);
+    g.font = '13px serif';
+    ['1. Petitioner requests a change of name.',
+     '2. Petitioner resides in this county.',
+     '3. Petitioner is not seeking to evade a debt or defraud a creditor.'].forEach(function (line, n) {
+      g.fillText(line, 60, 380 + n * 34);
+    });
+    g.fillText('4. Do you have a pending case in this court?', 60, 490);
+    g.strokeRect(90, 503, 13, 13);
+    g.fillText('Yes', 112, 515);
+    g.strokeRect(180, 503, 13, 13);
+    g.fillText('No', 202, 515);
+    for (var j = 0; j < 14; j += 1) {
+      g.beginPath(); g.moveTo(60, 560 + j * 33); g.lineTo(940, 560 + j * 33); g.stroke();
+    }
+    g.fillText('Date:', 60, 1130);
+    g.beginPath(); g.moveTo(100, 1132); g.lineTo(330, 1132); g.stroke();
+    g.fillText('SIGNATURE OF PETITIONER', 570, 1110);
+    g.beginPath(); g.moveTo(570, 1132); g.lineTo(940, 1132); g.stroke();
+    return c.toDataURL('image/png');
+  }
+
+  $('presetForm').addEventListener('click', function () {
+    useModel('perplexity/pplx-decider-flash-v1.2');
+    $('state').value = 'Read the attached form image and answer about its structure.';
+    $('repeat').value = '1';
+    setQuestions(FORM_QS);
+    setAttachment('image', formImage(), 'judicial-form.png');
+    rules();
+    $('status').textContent = 'form image loaded — the cheap model, four structural questions';
+  });
+
+  $('presetCode').addEventListener('click', function () {
+    useModel('perplexity/pplx-decider-flash-v1.2');
+    $('repeat').value = '1';
+    clearAttachment();
+    setQuestions(CODE_QS);
+    rules();
+    $('status').textContent = 'codebase loaded — put the files in the state, then snapshot and diff';
+  });
+
+  renderSets();
+
+  // ---- context ladder ------------------------------------------------------
+  // The million-token window is a claim until something is measured against it.
+  // The same questions run at rising sizes, so the rung where answers wobble or
+  // the call fails is the answer, not a guess.
+  var LADDER = [10000, 25000, 50000, 100000, 200000, 400000, 600000, 900000, 1200000, 1350000, 1500000];
+
+  function ladderText(target) {
+    var base = ($('state').value || '').trim();
+    if (!base) base = 'No content.';
+    var out = '';
+    while (out.length < target) out += base + '\n';
+    return out.slice(0, target);
+  }
+
+  function renderLadder(rows) {
+    var body = $('ladder');
+    body.textContent = '';
+    rows.forEach(function (row) {
+      var tr = document.createElement('tr');
+      [row.chars, row.tokens || '—', row.cost === undefined || row.cost === null ? '—' : '$' + row.cost, row.ms || '—', row.status + ' · ' + row.answers]
+        .forEach(function (value, i) {
+          var td = document.createElement('td');
+          td.textContent = String(value);
+          if (i === 0) td.className = 'n';
+          tr.appendChild(td);
+        });
+      body.appendChild(tr);
+    });
+    $('ladderTable').style.display = rows.length ? '' : 'none';
+  }
+
+  $('runLadder').addEventListener('click', async function () {
+    var model = 'scaledown/classify-1';
+    var questions = questionsPayload();
+    var results = [];
+    var fails = 0;
+    $('runLadder').disabled = true;
+    $('ladderNote').textContent = 'starting…';
+    for (var i = 0; i < LADDER.length; i += 1) {
+      if (fails >= 2) break;
+      var text = ladderText(LADDER[i]);
+      $('ladderNote').textContent = 'rung ' + (i + 1) + '/' + LADDER.length + ' · ' + text.length + ' chars…';
+      var started = Date.now();
+      var row = { chars: text.length };
+      try {
+        var res = await fetch('/api/decisions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ model: model, state: text, questions: questions })
+        });
+        var data = await res.json().catch(function () { return null; });
+        row.ms = Date.now() - started;
+        row.status = res.status;
+        var usage = (data && data.usage) || {};
+        row.tokens = usage.input_tokens;
+        row.cost = usage.cost;
+        var said = answerLine(data);
+        row.answers = said || (data && data.error ? String(data.error.code || data.error.message) : '');
+        fails = res.ok ? 0 : fails + 1;
+      } catch (error) {
+        row.ms = Date.now() - started;
+        row.status = 'net';
+        row.answers = error && error.message ? error.message : String(error);
+        fails += 1;
+      }
+      results.push(row);
+      renderLadder(results);
+      addCard({
+        ok: row.status === 200,
+        status: row.status,
+        model: model,
+        kind: 'ladder',
+        chars: row.chars,
+        tokens: row.tokens || null,
+        cost: row.cost === undefined ? null : row.cost,
+        ms: row.ms || null,
+        rung: (i + 1) + ' · ' + row.chars + ' chars',
+        summary: row.answers || '',
+        answers: null,
+        error: row.status === 200 ? null : { code: 'rung_' + row.status, message: row.answers || '' },
+        questions: questions,
+        stateHead: 'ladder rung at ' + row.chars + ' chars'
+      });
+    }
+    var last = results[results.length - 1] || {};
+    $('ladderNote').textContent = 'stopped at ' + (last.chars || 0) + ' chars'
+      + (fails >= 2 ? ' · two failures in a row' : ' · every rung answered');
+    $('runLadder').disabled = false;
+  });
+
+  // ---- walkthroughs --------------------------------------------------------
+  // Each walk is a fixture, a model, and a predicate set with the answers believed
+  // right, so the path can be walked again instead of remembered.
+  function fillTo(text, chars) {
+    var base = String(text).replace(/\s+/g, ' ').trim() + ' ';
+    var out = '';
+    while (out.length < chars) out += base;
+    return out.slice(0, chars);
+  }
+
+  var STATEMENT_A = 'Statement of R. Pettigrew, recorded 2026-03-04. I was at the shop on Delano that evening until about nine. I did not speak to Mr. Aguilar that evening, not that I recall. I went straight home afterwards.';
+  var STATEMENT_B = 'Statement of R. Pettigrew, recorded 2026-06-19. I left the shop around ten that night. I stopped at the market on Delano to buy cigarettes. Aguilar was at the counter and we spoke for a minute or two about the pump.';
+  var STATEMENT_C = 'Statement of R. Pettigrew, recorded 2026-09-02. I was at the shop until nine. I never saw Aguilar that night. I was home by ten.';
+
+  var CODE_BEFORE = '// app.js, 2026-11-20\n'
+    + 'const STATE_CAP = 2e5;\n\n'
+    + 'async function decide(request, proxy) {\n'
+    + '  const body = await request.json();\n'
+    + '  return fetch(proxy + \'/api/decide\', { method: \'POST\', body: JSON.stringify(body) });\n'
+    + '}\n\n'
+    + 'export default {\n'
+    + '  async fetch(request, env) {\n'
+    + '    const url = new URL(request.url);\n'
+    + '    if (url.pathname === \'/api/decide\') return decide(request, env[\'AI-PROXY\']);\n'
+    + '    if (url.pathname === \'/lab\') return new Response(LAB, { headers: { \'content-type\': \'text/html\' } });\n'
+    + '    return new Response(\'not found\', { status: 404 });\n'
+    + '  }\n'
+    + '};\n';
+
+  var CODE_AFTER = '// app.js, 2026-11-27\n'
+    + 'const STATE_CAP = 15e5;\n\n'
+    + 'async function decide(request, proxy) {\n'
+    + '  const body = await request.json();\n'
+    + '  return fetch(proxy + \'/api/decide\', { method: \'POST\', body: JSON.stringify(body) });\n'
+    + '}\n\n'
+    + 'export default {\n'
+    + '  async fetch(request, env) {\n'
+    + '    const url = new URL(request.url);\n'
+    + '    if (url.pathname === \'/api/decide\') return decide(request, env[\'AI-PROXY\']);\n'
+    + '    if (url.pathname === \'/api/models\') return new Response(catalogue(), { headers: { \'content-type\': \'application/json\' } });\n'
+    + '    if (url.pathname === \'/api/lab\') return new Response(LAB, { headers: { \'content-type\': \'text/html\' } });\n'
+    + '    return new Response(\'not found\', { status: 404 });\n'
+    + '  }\n'
+    + '};\n';
+
+  var EXAM_QS = [
+    { key: 'at_shop', type: 'noul', instructions: 'Does this statement place the witness at the shop that evening?', expect: 'yes' },
+    { key: 'with_aguilar', type: 'noul', instructions: 'Does this statement say the witness spoke with Mr. Aguilar that evening?', expect: 'no' },
+    { key: 'left_hour', type: 'choice', instructions: 'What time does this statement say the witness left the shop?', criteria: 'nine: About nine.\nten: About ten.\nnot_said: Not stated.', expect: 'nine' },
+    { key: 'market', type: 'noul', instructions: 'Does this statement mention stopping at a market?', expect: 'no' }
+  ];
+
+  var CONFORMANCE_QS = [
+    { key: 'route_path', type: 'choice', instructions: 'Which path serves the lab page?', criteria: "'/lab': The lab page at /lab.\n'/api/lab': The lab page at /api/lab.\nnone: No lab route.", expect: "'/lab'" },
+    { key: 'models_route', type: 'noul', instructions: 'Does this version serve a models catalogue route?', expect: 'no' },
+    { key: 'state_cap', type: 'choice', instructions: 'At what size is the state text truncated?', criteria: '200k: Two hundred thousand characters.\n1.5M: One and a half million characters.', expect: '200k' },
+    { key: 'proxy', type: 'choice', instructions: 'Which binding carries the decisions call?', criteria: 'AI-PROXY: The AI-PROXY service binding.\nARA: The ARA binding.', expect: 'AI-PROXY' }
+  ];
+
+  var FORM_QS_EXPECT = FORM_QS.map(function (q) {
+    var copy = JSON.parse(JSON.stringify(q));
+    if (copy.key === 'case_number' || copy.key === 'checkboxes' || copy.key === 'signature') copy.expect = 'yes';
+    if (copy.key === 'form_kind') copy.expect = 'name_change';
+    return copy;
+  });
+
+  var RECIPES = [
+    {
+      id: 'free-text',
+      title: 'Free text at 60k chars',
+      model: 'perplexity/pplx-decider-v1.3:free',
+      teaches: 'A 60,000-char state on the free model: cost 0, answered in seconds. Nothing in this walk spends credits.',
+      watch: 'tokens climb past 15k while the cost stays $0, and the answers stay put.',
+      steps: [{ label: 'statement repeated to 60k', state: fillTo(STATEMENT_A, 60000), attach: null, questions: EXAM_QS }]
+    },
+    {
+      id: 'cross-exam',
+      title: 'Cross-exam: one predicate set, three statements',
+      model: 'perplexity/pplx-decider-v1.3:free',
+      teaches: 'The same keys asked of three statements months apart. Run step 1, then 2 and 3, and read the diff — it isolates which predicate the witness changed.',
+      watch: 'with_aguilar and left_hour move between steps while at_shop holds. The card is graded against the record as loaded, so step 2 scores wrong on purpose.',
+      steps: [
+        { label: 'statement A, March', state: STATEMENT_A, attach: null, questions: EXAM_QS },
+        { label: 'statement B, June', state: STATEMENT_B, attach: null, questions: EXAM_QS },
+        { label: 'statement C, September', state: STATEMENT_C, attach: null, questions: EXAM_QS }
+      ]
+    },
+    {
+      id: 'code-conformance',
+      title: 'Codebase: same questions, two versions',
+      model: 'perplexity/pplx-decider-v1.3:free',
+      teaches: 'A refactor asked identical questions. What disagrees between the two cards is the change; what agrees is what held.',
+      watch: 'route_path, models_route and state_cap flip between steps; proxy does not.',
+      steps: [
+        { label: 'app.js before', state: CODE_BEFORE, attach: null, questions: CONFORMANCE_QS },
+        {
+          label: 'app.js after', state: CODE_AFTER, attach: null,
+          questions: CONFORMANCE_QS.map(function (q) {
+            var copy = JSON.parse(JSON.stringify(q));
+            if (copy.key === 'route_path') copy.expect = "'/api/lab'";
+            if (copy.key === 'models_route') copy.expect = 'yes';
+            if (copy.key === 'state_cap') copy.expect = '1.5M';
+            return copy;
+          })
+        }
+      ]
+    },
+    {
+      id: 'form-schema',
+      title: 'Form image to a field schema',
+      model: 'perplexity/pplx-decider-flash-v1.2',
+      teaches: 'One drawn court form, four structural questions, about $0.00002. This is the extraction leg your template maker would consume.',
+      watch: 'case_number, form_kind, checkboxes and signature all come back high — the schema is the answer, not a redrawn form.',
+      steps: [{ label: 'judicial-form.png', state: 'Read the attached form image and answer about its structure.', attach: 'form', questions: FORM_QS_EXPECT }]
+    },
+    {
+      id: 'document-pdf',
+      title: 'A PDF document on ScaleDown',
+      model: 'scaledown/classify-1',
+      teaches: 'One kb PDF, three questions, about $0.00025 — and the same document is four times the tokens of an image of the page.',
+      watch: 'input tokens jump to about 6,300 for one page; the score lands near level 0.',
+      steps: [{
+        label: 'invoice-2026-4471.pdf',
+        state: 'Read the attached invoice.',
+        attach: 'pdf',
+        questions: [
+          { key: 'amount_known', type: 'noul', instructions: 'Does the document state an amount due?', expect: 'yes' },
+          { key: 'category', type: 'choice', instructions: 'What kind of document is this?', criteria: 'invoice: A bill requesting payment.\nstatement: A periodic account summary.\nreceipt: Proof a payment was made.', expect: 'invoice' },
+          { key: 'overdue_risk', type: 'score', instructions: 'How much collection risk does this invoice carry?', criteria: 'Paid on time, no risk\nLate but cooperative\nDisputed or unresponsive\nLegal action likely', expect: '0' }
+        ]
+      }]
+    },
+    {
+      id: 'ladder',
+      title: 'The context ladder on a million-token window',
+      model: 'scaledown/classify-1',
+      teaches: 'Load this, then press run ladder: eleven rungs from 10k to 1.5M chars, one card each. The 1.5M rung is where the upstream timed out.',
+      watch: 'cost rises linearly with chars, the answers hold, and the last rung comes back refused with a 504 rather than a context error.',
+      steps: [{
+        label: 'invoice text as the base',
+        state: 'Invoice 2026-4471 from North Valley Water District, amount due 4,820.00 USD, terms net 30, late fee 1.5% per month.',
+        attach: null,
+        questions: [
+          { key: 'invoice_number', type: 'noul', instructions: 'Is invoice number 2026-4471 stated in the state?', expect: 'yes' },
+          { key: 'eighteen', type: 'noul', instructions: 'Is the number 18 mentioned anywhere in the state?', expect: 'no' }
+        ]
+      }]
+    }
+  ];
+
+  function loadWalkStep() {
+    if (!walk.recipe) return;
+    var recipe = walk.recipe;
+    var step = recipe.steps[walk.step];
+    useModel(recipe.model);
+    $('state').value = step.state;
+    $('repeat').value = '1';
+    if (step.attach === 'form') setAttachment('image', formImage(), 'judicial-form.png');
+    else if (step.attach === 'pdf') setAttachment('file', simplePdf(INVOICE), 'invoice-2026-4471.pdf');
+    else clearAttachment();
+    setQuestions(step.questions);
+    info();
+    rules();
+    $('walkNav').style.display = recipe.steps.length > 1 ? 'flex' : 'none';
+    $('walkStep').textContent = 'step ' + (walk.step + 1) + ' of ' + recipe.steps.length + ' · ' + step.label;
+    $('walkNext').disabled = walk.step >= recipe.steps.length - 1;
+    $('walkNote').innerHTML = '<b style="color:var(--text-primary)">' + esc(recipe.title) + '</b> — ' + esc(recipe.teaches)
+      + ' <span style="color:var(--text-secondary)">Watch:</span> ' + esc(recipe.watch);
+    $('status').textContent = recipe.title + ' loaded · ' + step.label;
+    Array.prototype.forEach.call(document.querySelectorAll('.walk'), function (el) {
+      el.classList.toggle('on', el.dataset.id === recipe.id);
+    });
+  }
+
+  function renderWalks() {
+    var box = $('walks');
+    box.textContent = '';
+    RECIPES.forEach(function (recipe) {
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'walk';
+      el.dataset.id = recipe.id;
+      var title = document.createElement('b');
+      title.textContent = recipe.title;
+      var line = document.createElement('span');
+      line.textContent = recipe.teaches;
+      el.appendChild(title);
+      el.appendChild(line);
+      el.addEventListener('click', function () {
+        walk = { recipe: recipe, step: 0 };
+        loadWalkStep();
+      });
+      box.appendChild(el);
+    });
+  }
+
+  $('walkNext').addEventListener('click', function () {
+    if (!walk.recipe) return;
+    if (walk.step < walk.recipe.steps.length - 1) {
+      walk.step += 1;
+      loadWalkStep();
+    }
+  });
+
+  renderWalks();
+
+  addQuestion({ key: 'marker', type: 'noul', instructions: 'Is the exact marker ORANGE-731 present in the state?' });
+  info();
+  rules();
+  renderAll();
+  renderSnapshots();
+})();
+</script>
+</body></html>
