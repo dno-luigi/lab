@@ -42,12 +42,18 @@ export async function onRequestPost({ request, env }) {
   } catch (err) {
     return reply(JSON.stringify({ error: { code: 'body_unreadable', message: String(err && err.message || err) } }), 400);
   }
+  // The operator key is the caller's, not this project's: it is forwarded so the
+  // Worker can check it. Keeping a copy here would hand ambient to anyone who
+  // loads the page, which is the thing this split exists to prevent.
+  const headers = { 'content-type': 'application/json' };
+  const operatorKey = request.headers.get('x-operator-key');
+  if (operatorKey) headers['x-operator-key'] = operatorKey;
   let upstream;
   let via = 'unknown';
   try {
     const out = await call(env, '/api/decisions', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers,
       body
     });
     upstream = out.response;
@@ -62,7 +68,7 @@ export function onRequestOptions() {
   return new Response(null, {
     headers: {
       'access-control-allow-origin': '*',
-      'access-control-allow-headers': 'content-type',
+      'access-control-allow-headers': 'content-type,x-operator-key',
       'access-control-allow-methods': 'POST,OPTIONS'
     }
   });

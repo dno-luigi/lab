@@ -242,6 +242,13 @@
   </div>
 </header>
 
+<div class="filter-bar" id="keyBar" style="display:none">
+  <span class="filter-label">Operator key</span>
+  <input class="filter-input" id="operatorKey" type="password" placeholder="x-operator-key" autocomplete="off" spellcheck="false">
+  <button class="filter-btn" id="unlockKey">unlock</button>
+  <span class="note" id="keyNote">The bench spends ambient calls. The key stays in this browser.</span>
+</div>
+
 <div class="metrics-bar">
   <div class="metric-card"><span class="metric-label">Answered</span><span class="metric-value stat-ok" id="m-success">—</span><span class="metric-sub" id="m-success-sub"></span></div>
   <div class="metric-card"><span class="metric-label">Graded Right</span><span class="metric-value stat-info" id="m-graded">—</span><span class="metric-sub" id="m-graded-sub"></span></div>
@@ -480,6 +487,39 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  // The bench spends ambient's calls, so the key is the operator's and it stays
+  // in this browser. The Worker is what checks it; the page only carries it.
+  var KEY_STORE = 'decisions.operator.v1';
+  function operatorKey() {
+    try { return localStorage.getItem(KEY_STORE) || ''; } catch (error) { return ''; }
+  }
+  function setOperatorKey(value) {
+    try { if (value) localStorage.setItem(KEY_STORE, value); else localStorage.removeItem(KEY_STORE); } catch (error) {}
+  }
+  function callHeaders() {
+    var headers = { 'content-type': 'application/json' };
+    var key = operatorKey();
+    if (key) headers['x-operator-key'] = key;
+    return headers;
+  }
+  function showKey(note) {
+    $('keyBar').style.display = '';
+    $('keyNote').textContent = note || 'Paste the operator key to spend a call.';
+    $('operatorKey').focus();
+  }
+  function unlockKey() {
+    var value = ($('operatorKey').value || '').trim();
+    if (!value) { $('keyNote').textContent = 'Paste the key first.'; return; }
+    setOperatorKey(value);
+    $('operatorKey').value = '';
+    $('keyBar').style.display = 'none';
+    $('status').textContent = 'operator key stored in this browser';
+  }
+  function refusedKey(data) {
+    return Boolean(data && data.error && (data.error.code === 'operator_key_required' || data.error.code === 'operator_key_unset'));
+  }
+  $('unlockKey').addEventListener('click', unlockKey);
+  $('operatorKey').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') unlockKey(); });
   var attachment = null; // { kind:'image'|'file', data:dataUrl, label:string }
   var catalogue = {};
   var STORE = 'decisions.snapshots.v1';
@@ -1708,6 +1748,7 @@
   });
 
   $('send').addEventListener('click', async function () {
+    if (!operatorKey()) { showKey('Paste the operator key before sending.'); return; }
     var payload = body();
     var started = Date.now();
     $('send').disabled = true;
@@ -1716,10 +1757,13 @@
     try {
       var res = await fetch('/api/decisions', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: callHeaders(),
         body: JSON.stringify(payload)
       });
       var data = await res.json().catch(function () { return null; });
+      // A refused or absent key is the operator's to fix, so the bar comes back
+      // with what the Worker said rather than the call being quietly dropped.
+      if (refusedKey(data)) { setOperatorKey(''); showKey((data.error && data.error.message) || 'The operator key was refused.'); }
       var ms = Date.now() - started;
       var usage = (data && data.usage) || {};
       var cost = usage.cost;
@@ -2044,6 +2088,7 @@
     var model = 'scaledown/classify-1';
     var questions = questionsPayload();
     var results = [];
+    if (!operatorKey()) { $('ladderNote').textContent = 'operator key needed'; showKey('Paste the operator key before running the ladder.'); return; }
     var fails = 0;
     $('runLadder').disabled = true;
     $('ladderNote').textContent = 'starting…';
@@ -2056,7 +2101,7 @@
       try {
         var res = await fetch('/api/decisions', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: callHeaders(),
           body: JSON.stringify({ model: model, state: text, questions: questions })
         });
         var data = await res.json().catch(function () { return null; });
@@ -2308,6 +2353,7 @@
   addQuestion({ key: 'marker', type: 'noul', instructions: 'Is the exact marker ORANGE-731 present in the state?' });
   info();
   rules();
+  if (!operatorKey()) showKey('This bench spends ambient calls. Paste the operator key to unlock it.');
   renderAll();
   renderSnapshots();
 })();
