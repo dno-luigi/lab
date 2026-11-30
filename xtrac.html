@@ -60,6 +60,23 @@ body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:
 .endpoint-tab .tab-count{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:3px;font-size:9px;background:var(--bg-deep);color:var(--text-muted)}
 .endpoint-tab.active .tab-count{background:rgba(79,195,247,.15);color:var(--accent)}
 
+/* Models checklist — untick a model and it leaves the table, the metrics, the
+   charts and the tab strip, so a dozen models no longer run off the screen. */
+.model-filter{position:relative;display:inline-flex}
+.model-toggle{text-align:left;cursor:pointer;white-space:nowrap}
+.model-menu{position:absolute;top:calc(100% + 4px);left:0;z-index:40;min-width:230px;max-width:min(330px,92vw);background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 12px 32px rgba(0,0,0,.55);padding:8px}
+.model-menu-head{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-family:var(--font-mono)}
+.model-quick{font-family:var(--font-mono);font-size:10px;padding:2px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:3px;color:var(--text-secondary);cursor:pointer}
+.model-quick:hover{border-color:var(--accent);color:var(--accent)}
+.model-menu-note{font-size:9px;color:var(--text-muted);margin-left:auto;text-transform:uppercase;letter-spacing:.5px}
+.model-menu-list{display:flex;flex-direction:column;gap:1px;max-height:46vh;overflow-y:auto}
+.model-row{display:flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-primary);padding:4px 2px;cursor:pointer}
+.model-row:hover{color:var(--accent)}
+.model-row input{accent-color:var(--accent);margin:0;flex:0 0 auto}
+.model-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.model-count{margin-left:auto;color:var(--text-muted);font-size:9.5px;flex:0 0 auto}
+.model-row-empty{color:var(--text-muted);cursor:default}
+
 /* Filter Bar */
 .filter-bar{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;flex-wrap:wrap}
 .filter-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;font-family:var(--font-mono);margin-right:2px}
@@ -154,6 +171,21 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
 .pattern-card-actions button{font-family:var(--font-mono);font-size:10px;padding:3px 8px;background:var(--bg-card);border:1px solid var(--border);border-radius:3px;color:var(--text-secondary);cursor:pointer;transition:all .2s}
 .pattern-card-actions button:hover{border-color:var(--accent);color:var(--accent)}
 .pattern-card-actions button.copy-btn:hover{border-color:var(--success);color:var(--success)}
+.pattern-card{cursor:pointer}
+.pattern-card-header{gap:8px}
+.pattern-card-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pattern-caret{font-size:9px;color:var(--text-muted);transition:transform .2s;flex:0 0 auto}
+.pattern-card.open{border-color:var(--accent)}
+.pattern-card.open .pattern-caret{transform:rotate(180deg)}
+.pattern-config{margin-top:9px;padding-top:9px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:7px;cursor:default}
+.pattern-config[hidden]{display:none}
+.cfg-row{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:8px;font-family:var(--font-mono);font-size:10px;color:var(--text-muted)}
+.cfg-input{background:var(--bg-deep);border:1px solid var(--border);border-radius:3px;color:var(--text-primary);font-family:var(--font-mono);font-size:11px;padding:3px 6px;min-width:0}
+.cfg-input:focus{border-color:var(--accent);outline:none}
+.cfg-note{font-family:var(--font-mono);font-size:9.5px;color:var(--text-muted);line-height:1.5}
+.cfg-json{font-family:var(--font-mono);font-size:9.5px;color:var(--accent);background:var(--bg-deep);border:1px solid var(--border);border-radius:3px;padding:6px;overflow-wrap:anywhere}
+.cfg-sample{font-family:var(--font-mono);font-size:9.5px;color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
+.cfg-sample .pk{color:var(--text-muted)}
 .pattern-tag{display:inline-block;padding:1px 5px;border-radius:2px;font-size:9px;margin-right:3px;font-family:var(--font-mono)}
 .pattern-tag.ok{background:var(--success-bg);color:var(--success)}
 .pattern-tag.err{background:var(--error-bg);color:var(--error)}
@@ -285,7 +317,17 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
 <!-- Filter Bar -->
 <div class="filter-bar">
   <span class="filter-label">Model</span>
-  <select class="filter-select" id="f-model"><option value="all">All</option></select>
+  <div class="model-filter">
+    <button type="button" class="filter-select model-toggle" id="model-toggle" aria-expanded="false">Models: all</button>
+    <div class="model-menu" id="model-menu" hidden>
+      <div class="model-menu-head">
+        <button type="button" class="model-quick" data-mode="all">all</button>
+        <button type="button" class="model-quick" data-mode="none">none</button>
+        <span class="model-menu-note">untick to hide</span>
+      </div>
+      <div class="model-menu-list" id="model-menu-list"></div>
+    </div>
+  </div>
   <span class="filter-label">Schema</span>
   <select class="filter-select" id="f-schema"><option value="all">All</option></select>
   <span class="filter-label">Status</span>
@@ -369,6 +411,8 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
 'use strict';
 
 var logs=[];
+var allLogs=[];           // every row loaded, before any model is hidden
+var excludedModels={};    // model id -> true when the operator has hidden it
 // 1,000 rows are fine to hold and far too many to paint on a phone, so the log
 // draws a screenful and offers the next one.
 var RENDER_CAP=300,extraRows=0;
@@ -456,6 +500,8 @@ function loadData(data){
   logs.forEach(function(r){
     r.endpoint=r.model+' / '+r.schema_flavor;
   });
+  allLogs=logs.slice();
+  applyModelExclusions();
   refreshAll();
 }
 
@@ -675,6 +721,25 @@ function renderAccuracy(){
 }
 
 // ─── Success Patterns ───
+function readPatternConfig(card){
+  var cfg={};
+  card.querySelectorAll('.cfg-input').forEach(function(inp){
+    var k=inp.getAttribute('data-cfg');
+    cfg[k]=(k==='target_tokens')?(parseInt(inp.value)||0):inp.value.trim();
+  });
+  return cfg;
+}
+function flipPatternCard(card){
+  if(!card)return;
+  var box=card.querySelector('.pattern-config');
+  if(!box)return;
+  var open=box.hidden;
+  box.hidden=!open;
+  card.classList.toggle('open',open);
+  var btn=card.querySelector('.pattern-open');
+  if(btn)btn.textContent=open?'Hide request':'Show request';
+}
+
 function renderPatterns(){
   var el=document.getElementById('pattern-list');
   var successes=logs.filter(function(r){return r.ok});
@@ -709,14 +774,29 @@ function renderPatterns(){
     html+='<div class="pattern-card-header">';
     html+='<span class="pattern-card-title">'+esc(model)+' / '+esc(schema)+'</span>';
     html+='<span class="pattern-card-badge badge-ok">'+group.length+' successes</span>';
+    html+='<span class="pattern-caret">▾</span>';
     html+='</div>';
     html+='<div class="pattern-card-body">';
     html+='<span class="pk">target_tokens:</span> <span class="pv">'+topTok+'</span> <span style="color:var(--text-muted)">('+topCount+'/'+group.length+')</span><br>';
     html+='<span class="pk">avg_latency:</span> <span class="pv">'+fmtLat(latN>0?latSum/latN:0)+'</span><br>';
     html+='<span class="pk">avg_cost:</span> <span class="pv">'+fmtCost(costN>0?costSum/costN:0)+'</span>';
     html+='</div>';
+    var cfg={model:model,schema_flavor:schema,target_tokens:parseInt(topTok)};
+    var posCounts={};
+    group.forEach(function(r){var p=r.position||'—';posCounts[p]=(posCounts[p]||0)+1});
+    var posTop=Object.keys(posCounts).sort(function(a,b){return posCounts[b]-posCounts[a]})[0];
+    var sample=group[0].extracted||'';
     html+='<div class="pattern-card-actions">';
-    html+='<button class="copy-btn" data-action="copy" data-json=\''+JSON.stringify({model:model,schema_flavor:schema,target_tokens:parseInt(topTok)}).replace(/'/g,"&#39;")+'\'>Copy Config</button>';
+    html+='<button class="copy-btn" data-action="copy">Copy Config</button>';
+    html+='<button class="pattern-open" type="button">Show request</button>';
+    html+='</div>';
+    html+='<div class="pattern-config" hidden>';
+    html+='<label class="cfg-row"><span>model</span><input class="cfg-input" data-cfg="model" value="'+esc(model)+'"></label>';
+    html+='<label class="cfg-row"><span>schema</span><input class="cfg-input" data-cfg="schema_flavor" value="'+esc(schema)+'"></label>';
+    html+='<label class="cfg-row"><span>target tokens</span><input class="cfg-input" data-cfg="target_tokens" value="'+esc(topTok)+'" inputmode="numeric"></label>';
+    html+='<div class="cfg-note">logged: '+esc(topTok)+' tokens in '+topCount+' of '+group.length+' runs · position '+(posTop?esc(posTop):'—')+' · '+(latN>0?fmtLat(latSum/latN):'—')+' avg latency · '+group.length+' answers to compare</div>';
+    html+='<div class="cfg-json">'+esc(JSON.stringify(cfg))+'</div>';
+    if(sample)html+='<div class="cfg-sample"><span class="pk">one answer</span> '+esc(clip(sample,240))+'</div>';
     html+='</div>';
     html+='</div>';
   });
@@ -751,11 +831,31 @@ function renderPatterns(){
   el.innerHTML=html;
 
   // Bind copy buttons
+  el.querySelectorAll('.cfg-input').forEach(function(inp){
+    inp.addEventListener('input',function(){
+      var card=inp.closest('.pattern-card');
+      var box=card&&card.querySelector('.cfg-json');
+      if(box)box.textContent=JSON.stringify(readPatternConfig(card));
+    });
+  });
+  el.querySelectorAll('.pattern-open').forEach(function(btn){
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      flipPatternCard(btn.closest('.pattern-card'));
+    });
+  });
+  el.querySelectorAll('.pattern-card').forEach(function(card){
+    card.addEventListener('click',function(e){
+      if(e.target.closest('input,button,select,textarea,label'))return;
+      flipPatternCard(card);
+    });
+  });
   el.querySelectorAll('.copy-btn').forEach(function(btn){
     btn.addEventListener('click',function(){
       var action=btn.getAttribute('data-action');
       if(action==='copy'){
-        var json=btn.getAttribute('data-json');
+        var card=btn.closest('.pattern-card');
+        var json=card?JSON.stringify(readPatternConfig(card)):''; 
         navigator.clipboard.writeText(json).then(function(){btn.textContent='Copied!';setTimeout(function(){btn.textContent='Copy Config'},1500)}).catch(function(){btn.textContent='Failed'});
       }else if(action==='copy-error'){
         var msg=btn.getAttribute('data-msg');
@@ -763,6 +863,44 @@ function renderPatterns(){
       }
     });
   });
+}
+
+// ─── Model Exclusions ───
+// Hiding a model drops its rows from the table, the metrics, the charts, the
+// patterns and the endpoint tabs, and the choice sticks in this browser.
+function applyModelExclusions(){
+  var hidden=Object.keys(excludedModels);
+  logs=hidden.length?allLogs.filter(function(r){return !excludedModels[r.model]}):allLogs.slice();
+}
+function loadModelExclusions(){
+  try{
+    var v=JSON.parse(localStorage.getItem('extraction_excluded_models')||'[]');
+    (v||[]).forEach(function(m){excludedModels[m]=true});
+  }catch(e){}
+}
+function saveModelExclusions(){
+  try{localStorage.setItem('extraction_excluded_models',JSON.stringify(Object.keys(excludedModels)))}catch(e){}
+}
+function renderModelMenu(){
+  var counts={},order=[];
+  allLogs.forEach(function(r){
+    if(counts[r.model]===undefined){counts[r.model]=0;order.push(r.model)}
+    counts[r.model]++;
+  });
+  order.sort();
+  var kept=order.filter(function(m){return !excludedModels[m]});
+  var btn=document.getElementById('model-toggle');
+  if(btn){
+    btn.textContent='Models: '+(kept.length===order.length?'all':kept.length+' of '+order.length);
+    btn.classList.toggle('active',kept.length!==order.length);
+  }
+  var list=document.getElementById('model-menu-list');
+  if(!list)return;
+  if(order.length===0){list.innerHTML='<div class="model-row model-row-empty">nothing loaded yet</div>';return}
+  list.innerHTML=order.map(function(m){
+    return '<label class="model-row"><input type="checkbox" data-model="'+esc(m)+'"'+(excludedModels[m]?'':' checked')+
+      '><span class="model-name">'+esc(m)+'</span><span class="model-count">'+counts[m]+'</span></label>';
+  }).join('');
 }
 
 // ─── Endpoint Tabs ───
@@ -794,6 +932,7 @@ function renderEndpointTabs(){
 
 // ─── Refresh All ───
 function refreshAll(){
+  renderModelMenu();
   renderEndpointTabs();
   populateFilterDropdowns();
   renderTable();
@@ -816,12 +955,6 @@ function populateFilterDropdowns(){
     if(!seenM[r.model]){seenM[r.model]=true;models.push(r.model)}
     if(!seenS[r.schema_flavor]){seenS[r.schema_flavor]=true;schemas.push(r.schema_flavor)}
   });
-  var modelSel=document.getElementById('f-model');
-  var currentModel=modelSel.value;
-  modelSel.innerHTML='<option value="all">All</option>';
-  models.sort().forEach(function(m){modelSel.innerHTML+='<option value="'+esc(m)+'">'+esc(m)+'</option>'});
-  modelSel.value=currentModel;
-
   var schemaSel=document.getElementById('f-schema');
   var currentSchema=schemaSel.value;
   schemaSel.innerHTML='<option value="all">All</option>';
@@ -849,7 +982,6 @@ function loadSession(){
     var data=sessions[name];
     if(data){
       filters=data.filters||filters;
-      document.getElementById('f-model').value=filters.model||'all';
       document.getElementById('f-schema').value=filters.schema||'all';
       document.getElementById('f-status').value=filters.status||'all';
       document.getElementById('f-search').value=filters.search||'';
@@ -885,7 +1017,45 @@ function refreshSessionList(){
 
 // ─── Event Bindings ───
 function bindEvents(){
-  document.getElementById('f-model').addEventListener('change',function(e){filters.model=e.target.value;refreshTable()});
+  loadModelExclusions();
+  var modelToggle=document.getElementById('model-toggle');
+  var modelMenu=document.getElementById('model-menu');
+  if(modelToggle&&modelMenu){
+    modelToggle.addEventListener('click',function(e){
+      e.stopPropagation();
+      var open=modelMenu.hidden;
+      modelMenu.hidden=!open;
+      modelToggle.setAttribute('aria-expanded',open?'true':'false');
+    });
+    document.addEventListener('click',function(e){
+      if(!modelMenu.hidden&&!e.target.closest('.model-filter')){
+        modelMenu.hidden=true;
+        modelToggle.setAttribute('aria-expanded','false');
+      }
+    });
+    document.getElementById('model-menu-list').addEventListener('change',function(e){
+      var box=e.target.closest('input[data-model]');
+      if(!box)return;
+      var m=box.getAttribute('data-model');
+      if(box.checked)delete excludedModels[m];else excludedModels[m]=true;
+      saveModelExclusions();
+      applyModelExclusions();
+      extraRows=0;
+      refreshAll();
+    });
+    modelMenu.querySelectorAll('.model-quick').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        var order=[],seen={};
+        allLogs.forEach(function(r){if(!seen[r.model]){seen[r.model]=1;order.push(r.model)}});
+        excludedModels={};
+        if(btn.getAttribute('data-mode')==='none')order.forEach(function(m){excludedModels[m]=true});
+        saveModelExclusions();
+        applyModelExclusions();
+        extraRows=0;
+        refreshAll();
+      });
+    });
+  }
   document.getElementById('f-schema').addEventListener('change',function(e){filters.schema=e.target.value;refreshTable()});
   document.getElementById('f-status').addEventListener('change',function(e){filters.status=e.target.value;refreshTable()});
   document.getElementById('f-search').addEventListener('input',function(e){filters.search=e.target.value;refreshTable()});
@@ -929,7 +1099,7 @@ function bindEvents(){
   document.getElementById('btn-load').addEventListener('click',loadSession);
   document.getElementById('btn-clear').addEventListener('click',function(){
     filters={model:'all',schema:'all',status:'all',search:'',endpoint:'all'};
-    document.getElementById('f-model').value='all';
+    excludedModels={};saveModelExclusions();
     document.getElementById('f-schema').value='all';
     document.getElementById('f-status').value='all';
     document.getElementById('f-search').value='';
