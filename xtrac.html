@@ -184,33 +184,52 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
   .detail-content{grid-template-columns:1fr}
 }
 
-/* Phone and tablet: the table becomes a list of labelled rows, so every column
-   still shows — truncated — and nothing has to scroll sideways off the page. */
+/* Phone and tablet: one compact card per run — time, model, hit and status on the
+   first line, what was extracted on the second. Ten rows fit where one used to. */
 @media(max-width:820px){
-  .app{padding:10px}
-  .filter-bar{padding:8px 10px;gap:6px}
-  .filter-bar>.filter-label{display:none}
-  .filter-select,.filter-input{max-width:none;flex:1 1 120px;min-width:0;width:auto}
-  .filter-sep{display:none}
-  .filter-btn{flex:1 1 auto}
-  .header-link{width:100%;text-align:center;box-sizing:border-box}
+  .app{padding:8px 8px 24px}
+  .header{padding:8px 10px}
+  .header-link{width:100%;text-align:center;box-sizing:border-box;padding:4px 8px}
+  .upload-area{padding:8px;gap:8px}
+  .upload-zone{padding:8px 10px;min-width:0;flex-basis:100%}
+  .upload-icon,.upload-text.small{display:none}
   .upload-status{text-align:left;min-width:0;width:100%}
+  .metrics-bar{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .metric-card{padding:6px 8px;gap:2px}
+  .metric-label{font-size:8px}
+  .metric-value{font-size:14px}
+  .metric-sub{font-size:9px}
+  .endpoint-tabs{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:4px;margin-bottom:8px;-webkit-overflow-scrolling:touch}
+  .endpoint-tab{flex:0 0 auto;padding:5px 10px;font-size:10px}
+  .filter-bar{padding:6px 8px;gap:6px}
+  .filter-bar>.filter-label{display:none}
+  .filter-select,.filter-input{flex:1 1 110px;min-width:0;max-width:none;width:auto;font-size:11px;padding:4px 8px}
+  .filter-sep{display:none}
+  .filter-btn{flex:1 1 auto;font-size:10px;padding:4px 8px}
+  .table-header{padding:6px 8px}
+  .table-header span:last-child{display:none}
   .table-wrap{overflow:visible}
   .table-scroll{max-height:none;overflow:visible}
   table,tbody,tr,td{display:block;width:auto}
   thead{display:none}
-  tbody>tr{border:1px solid var(--border);border-radius:var(--radius);margin:0 0 8px;padding:6px 10px;background:var(--bg-surface)}
+  tbody>tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:8px;row-gap:3px;align-items:center;border:1px solid var(--border);border-radius:var(--radius);padding:7px 9px;margin:0 0 6px;background:var(--bg-surface)}
   tbody>tr:hover{background:var(--bg-surface)}
-  tbody>tr>td{display:flex;align-items:baseline;gap:10px;border:0;padding:3px 0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}
-  tbody>tr>td::before{content:attr(data-label);flex:0 0 74px;color:var(--text-muted);font-size:9px;letter-spacing:.5px;text-transform:uppercase;font-family:var(--font-mono)}
-  tbody>tr>td.extracted-cell{max-width:none}
-  tbody>tr.detail-row{border:0;background:transparent;padding:0;margin:-8px 0 8px}
+  tbody>tr>td{display:block;border:0;padding:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
+  tbody>tr>td::before{content:none}
+  tbody>tr>td[data-label="time"]{grid-column:1;grid-row:1;color:var(--text-muted);font-size:9.5px}
+  tbody>tr>td[data-label="model"]{grid-column:2;grid-row:1}
+  tbody>tr>td[data-label="hit"]{grid-column:3;grid-row:1}
+  tbody>tr>td[data-label="status"]{grid-column:4;grid-row:1}
+  tbody>tr>td[data-label="extracted"]{grid-column:1/-1;grid-row:2;color:var(--text-secondary);font-size:10px}
+  tbody>tr>td[data-label="backend"],tbody>tr>td[data-label="endpoint"],tbody>tr>td[data-label="schema"],
+  tbody>tr>td[data-label="target"],tbody>tr>td[data-label="input"],tbody>tr>td[data-label="cost"],
+  tbody>tr>td[data-label="latency"]{display:none}
+  tbody>tr.detail-row{display:block;border:0;background:transparent;padding:0;margin:-6px 0 8px}
   tbody>tr.detail-row>td{display:block;padding:0;white-space:normal;overflow:visible}
-  tbody>tr.detail-row>td::before{content:none}
+  tbody>tr.more-row{display:block;border:0;background:transparent;padding:2px 0}
   .detail-content{grid-template-columns:1fr;padding:10px}
 }
 @media(max-width:520px){
-  tbody>tr>td::before{flex-basis:62px}
   .header-right{gap:10px}
   .header-stat-value{font-size:12px}
   .header-stat-label{font-size:9px}
@@ -349,12 +368,22 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
 'use strict';
 
 var logs=[];
+// 1,000 rows are fine to hold and far too many to paint on a phone, so the log
+// draws a screenful and offers the next one.
+var RENDER_CAP=300,extraRows=0;
 var sortCol='timestamp',sortDir=1,expandedRows=new Set(),filters={model:'all',schema:'all',status:'all',search:'',endpoint:'all'};
 
 // ─── Helpers ───
 function esc(s){if(s===null||s===undefined)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function fmtNum(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);if(v<0.001)return v.toExponential(2);if(v<1)return v.toFixed(4);if(v<100)return v.toFixed(2);return v.toLocaleString('en-US',{maximumFractionDigits:2})}
 function fmtCost(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);return '$'+v.toFixed(6)}
+// A log is 1,000+ rows; the date is the same for all of them, so the card shows
+// month-day and the hour, and the full stamp stays in the title.
+function shortTime(t){
+  var s=String(t||'');
+  var m=s.match(/^\d{4}-(\d\d-\d\d)T(\d\d:\d\d)/);
+  return m?m[1]+' '+m[2]:s;
+}
 function clip(s,n){s=String(s===null||s===undefined?'':s);return s.length>n?s.slice(0,n-1)+'…':s}
 // What came out, on one line: JSON flattened to k: v, cut short. The row still
 // opens to the full JSON, but the answer no longer hides behind the click.
@@ -420,6 +449,7 @@ function loadData(data){
     r.ok=r.ok===true||r.ok==='True'||r.ok==='true';
     r.status=parseInt(r.status)||0;
   });
+  extraRows=0;
   // Build endpoint field
   logs.forEach(function(r){
     r.endpoint=r.model+' / '+r.schema_flavor;
@@ -460,7 +490,9 @@ function renderTable(){
   var tbody=document.getElementById('log-tbody');
   document.getElementById('row-count').textContent=data.length;
   var html='';
-  for(var i=0;i<data.length;i++){
+  var cap=RENDER_CAP+extraRows;
+  var shown=Math.min(data.length,cap);
+  for(var i=0;i<shown;i++){
     var r=data[i];
     var key=r.timestamp+'_'+r.model+'_'+r.schema_flavor+'_'+r.target_tokens+'_'+i;
     var hitPct=r.fields_total>0?Math.round(r.fields_hit/r.fields_total*100):0;
@@ -472,7 +504,7 @@ function renderTable(){
     var rowClass=r.ok?'':'row-err';
     if(!r.ok&&r.error_message&&r.error_message.indexOf('does not exist')===-1&&r.error_message.indexOf('Invalid option')===-1&&r.error_message.indexOf('not served')===-1)rowClass='row-warn';
     html+='<tr data-key="'+esc(key)+'" class="'+(isExpanded?'expanded ':'')+rowClass+'">';
-    html+='<td data-label="time">'+esc(r.timestamp)+'</td>';
+    html+='<td data-label="time" title="'+esc(r.timestamp)+'">'+esc(shortTime(r.timestamp))+'</td>';
     html+='<td data-label="endpoint" style="font-size:10px">'+esc(r.model)+'</td>';
     html+='<td data-label="backend">'+esc(r.backend)+'</td>';
     html+='<td data-label="model">'+modelBadge+'</td>';
@@ -496,6 +528,9 @@ function renderTable(){
       html+='<div class="detail-section"><div class="detail-section-title">Meta</div><div>Truncated: '+(r.truncated?'Yes':'No')+'<br>Position: '+(r.position||'—')+'<br>Backend: '+esc(r.backend)+'</div></div>';
       html+='</div></td></tr>';
     }
+  }
+  if(data.length>shown){
+    html+='<tr class="more-row"><td colspan="12"><button type="button" class="filter-btn more-btn">show '+Math.min(RENDER_CAP,data.length-shown)+' more of '+data.length+'</button></td></tr>';
   }
   tbody.innerHTML=html;
 }
@@ -862,6 +897,7 @@ function bindEvents(){
   });
 
   document.getElementById('log-tbody').addEventListener('click',function(e){
+    if(e.target.closest('.more-btn')){extraRows+=RENDER_CAP;renderTable();return}
     var tr=e.target.closest('tr');
     if(!tr)return;
     var key=tr.getAttribute('data-key');
