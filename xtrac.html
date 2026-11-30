@@ -192,14 +192,15 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
   .header-link{width:100%;text-align:center;box-sizing:border-box;padding:4px 8px}
   .upload-area{padding:8px;gap:8px}
   .upload-zone{padding:8px 10px;min-width:0;flex-basis:100%}
-  .upload-icon,.upload-text.small{display:none}
+  .upload-icon,.upload-hint{display:none}
   .upload-status{text-align:left;min-width:0;width:100%}
   .metrics-bar{grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
   .metric-card{padding:6px 8px;gap:2px}
   .metric-label{font-size:8px}
   .metric-value{font-size:14px}
   .metric-sub{font-size:9px}
-  .endpoint-tabs{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:4px;margin-bottom:8px;-webkit-overflow-scrolling:touch}
+  .endpoint-tabs{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:2px;margin-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .endpoint-tabs::-webkit-scrollbar{display:none}
   .endpoint-tab{flex:0 0 auto;padding:5px 10px;font-size:10px}
   .filter-bar{padding:6px 8px;gap:6px}
   .filter-bar>.filter-label{display:none}
@@ -216,11 +217,11 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
   tbody>tr:hover{background:var(--bg-surface)}
   tbody>tr>td{display:block;border:0;padding:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
   tbody>tr>td::before{content:none}
-  tbody>tr>td[data-label="time"]{grid-column:1;grid-row:1;color:var(--text-muted);font-size:9.5px}
+  tbody>tr>td[data-label="time"]{grid-column:1;grid-row:1;color:var(--text-muted);font-size:9.5px;font-variant-numeric:tabular-nums}
   tbody>tr>td[data-label="model"]{grid-column:2;grid-row:1}
   tbody>tr>td[data-label="hit"]{grid-column:3;grid-row:1}
   tbody>tr>td[data-label="status"]{grid-column:4;grid-row:1}
-  tbody>tr>td[data-label="extracted"]{grid-column:1/-1;grid-row:2;color:var(--text-secondary);font-size:10px}
+  tbody>tr>td[data-label="extracted"]{grid-column:1/-1;grid-row:2;color:var(--text-primary);font-size:10.5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   tbody>tr>td[data-label="backend"],tbody>tr>td[data-label="endpoint"],tbody>tr>td[data-label="schema"],
   tbody>tr>td[data-label="target"],tbody>tr>td[data-label="input"],tbody>tr>td[data-label="cost"],
   tbody>tr>td[data-label="latency"]{display:none}
@@ -263,7 +264,7 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
     <input type="file" id="file-input" accept=".json,.csv,.tsv,.txt">
     <div class="upload-icon">📂</div>
     <div class="upload-text"><strong>Drop JSON/CSV</strong> or click to upload extraction log</div>
-    <div class="upload-text" style="margin-top:4px;font-size:10px">Supports JSON arrays or CSV with headers: timestamp,backend,model,schema_flavor,target_tokens,position,measured_input_tokens,fields_total,fields_hit,extracted,cost,latency_s,truncated,passes,ok,status,error</div>
+    <div class="upload-text upload-hint" style="margin-top:4px;font-size:10px">Supports JSON arrays or CSV with headers: timestamp,backend,model,schema_flavor,target_tokens,position,measured_input_tokens,fields_total,fields_hit,extracted,cost,latency_s,truncated,passes,ok,status,error</div>
   </div>
   <div class="upload-status" id="upload-status">No data loaded</div>
 </div>
@@ -375,14 +376,15 @@ var sortCol='timestamp',sortDir=1,expandedRows=new Set(),filters={model:'all',sc
 
 // ─── Helpers ───
 function esc(s){if(s===null||s===undefined)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function fmtNum(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);if(v<0.001)return v.toExponential(2);if(v<1)return v.toFixed(4);if(v<100)return v.toFixed(2);return v.toLocaleString('en-US',{maximumFractionDigits:2})}
+function fmtNum(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);if(v===0)return'0';if(v<0.001)return v.toExponential(2);if(v<1)return v.toFixed(4);if(v<100)return v.toFixed(2);return v.toLocaleString('en-US',{maximumFractionDigits:2})}
 function fmtCost(n){if(n===''||n===null||n===undefined)return'—';var v=parseFloat(n);if(isNaN(v))return String(n);return '$'+v.toFixed(6)}
 // A log is 1,000+ rows; the date is the same for all of them, so the card shows
 // month-day and the hour, and the full stamp stays in the title.
 function shortTime(t){
   var s=String(t||'');
-  var m=s.match(/^\d{4}-(\d\d-\d\d)T(\d\d:\d\d)/);
-  return m?m[1]+' '+m[2]:s;
+  var m=s.match(/^\d{4}-(\d\d-\d\d)[T ](\d\d:\d\d)/);
+  if(m)return m[1]+' '+m[2];
+  return s.length>16?s.slice(0,16):s;
 }
 function clip(s,n){s=String(s===null||s===undefined?'':s);return s.length>n?s.slice(0,n-1)+'…':s}
 // What came out, on one line: JSON flattened to k: v, cut short. The row still
