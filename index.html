@@ -225,6 +225,10 @@
   .extract .detail-error{margin-bottom:10px}
 
   /* Models: a checklist, not a single pick — untick the one you never used. */
+  /* The bench and the extraction view are two doors into the same lab. */
+  .header-link{font-family:var(--font-mono);font-size:11px;color:var(--accent);text-decoration:none;border:1px solid var(--border);border-radius:var(--radius);padding:5px 10px;white-space:nowrap}
+  .header-link:hover{border-color:var(--accent);background:var(--accent-bg)}
+  @media(max-width:820px){.header-link{width:100%;text-align:center;box-sizing:border-box}}
   .model-filter{position:relative}
   .model-filter>summary{list-style:none;cursor:pointer}
   .model-filter>summary::-webkit-details-marker{display:none}
@@ -288,6 +292,7 @@
     </div>
   </div>
   <div class="header-right">
+    <a class="header-link" href="/xtrac.html">extraction monitor →</a>
     <div class="header-stat"><span class="header-stat-label">Total</span><span class="header-stat-value" id="hdr-total">—</span></div>
     <div class="header-stat"><span class="header-stat-label">OK</span><span class="header-stat-value stat-ok" id="hdr-ok">—</span></div>
     <div class="header-stat"><span class="header-stat-label">ERR</span><span class="header-stat-value stat-err" id="hdr-err">—</span></div>
