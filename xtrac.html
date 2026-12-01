@@ -121,6 +121,10 @@ tr.row-warn:hover{background:rgba(255,171,0,.06)}
 .badge-schema-c{background:var(--accent-bg);color:var(--accent);border:1px solid rgba(79,195,247,.2)}
 .badge-schema-b{background:var(--purple-bg);color:var(--purple);border:1px solid rgba(179,136,255,.2)}
 .badge-schema-ohio{background:var(--orange-bg);color:var(--orange);border:1px solid rgba(255,145,0,.2)}
+.badge-model-1,.badge-schema-1{background:var(--info-bg);color:var(--info);border:1px solid rgba(0,188,212,.2)}
+.badge-model-2,.badge-schema-2{background:var(--purple-bg);color:var(--purple);border:1px solid rgba(179,136,255,.2)}
+.badge-model-3,.badge-schema-3{background:var(--accent-bg);color:var(--accent);border:1px solid rgba(79,195,247,.2)}
+.badge-model-4,.badge-schema-4{background:var(--orange-bg);color:var(--orange);border:1px solid rgba(255,145,0,.2)}
 .hit-rate{font-weight:700}.hit-high{color:var(--success)}.hit-mid{color:var(--warning)}.hit-low{color:var(--error)}
 .editable{cursor:text;border-bottom:1px dashed transparent;transition:border-color .2s}
 .editable:hover{border-bottom-color:var(--border-active)}
@@ -416,6 +420,17 @@ var excludedModels={};    // model id -> true when the operator has hidden it
 // 1,000 rows are fine to hold and far too many to paint on a phone, so the log
 // draws a screenful and offers the next one.
 var RENDER_CAP=300,extraRows=0;
+// A badge names the row it sits on. There is no roster here: a model is its own
+// name (vendor first, so a family shares a colour) and a schema is its own
+// flavour, so a survey run reads as blox-survey / 0.7.0/form instead of being
+// called something it is not. The caps are what this page will draw — endpoint
+// tabs and label length — not what it accepts: a log with more endpoints than
+// this is folded with a count, never dropped in silence.
+var ENDPOINT_TAB_CAP=24,BADGE_CHARS=18;
+function labelHash(s){var h=0;for(var i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0}return h}
+function badgeWord(v){var s=String(v==null?'':v).trim();return s.length>BADGE_CHARS?s.slice(0,BADGE_CHARS-1)+'\u2026':s}
+function modelBadgeFor(m){var raw=String(m==null?'':m).trim();var vendor=raw.indexOf('/')>=0?raw.split('/')[0]:raw;var label=badgeWord(vendor)||'\u2014';return '<span class="badge badge-model badge-model-'+((labelHash(label)%4)+1)+'" title="'+esc(raw)+'">'+esc(label)+'</span>'}
+function schemaBadgeFor(f){var raw=String(f==null?'':f).trim()||'\u2014';var label=badgeWord(raw);return '<span class="badge badge-schema badge-schema-'+((labelHash(raw)%4)+1)+'" title="'+esc(raw)+'">'+esc(label)+'</span>'}
 var sortCol='timestamp',sortDir=1,expandedRows=new Set(),filters={model:'all',schema:'all',status:'all',search:'',endpoint:'all'};
 
 // ─── Helpers ───
@@ -546,8 +561,8 @@ function renderTable(){
     var hitPct=r.fields_total>0?Math.round(r.fields_hit/r.fields_total*100):0;
     var hitClass=hitPct>=80?'hit-high':hitPct>=50?'hit-mid':'hit-low';
     var statusBadge=r.ok?'<span class="badge badge-ok">200</span>':'<span class="badge badge-err">'+r.status+'</span>';
-    var modelBadge=r.model.indexOf('lingdt')===0?'<span class="badge badge-model-ling">lingdt</span>':r.model.indexOf('perplexity')===0?'<span class="badge badge-model-perp">perplexity</span>':'<span class="badge badge-model">scaledown</span>';
-    var schemaBadge=r.schema_flavor.indexOf('ohio')>=0?'<span class="badge badge-schema-ohio">'+esc(r.schema_flavor)+'</span>':r.schema_flavor==='contract'?'<span class="badge badge-schema-c">contract</span>':'<span class="badge badge-schema-b">billing</span>';
+    var modelBadge=modelBadgeFor(r.model);
+    var schemaBadge=schemaBadgeFor(r.schema_flavor);
     var isExpanded=expandedRows.has(key);
     var rowClass=r.ok?'':'row-err';
     if(!r.ok&&r.error_message&&r.error_message.indexOf('does not exist')===-1&&r.error_message.indexOf('Invalid option')===-1&&r.error_message.indexOf('not served')===-1)rowClass='row-warn';
@@ -915,10 +930,12 @@ function renderEndpointTabs(){
 
   var el=document.getElementById('endpoint-tabs');
   var html='<div class="endpoint-tab '+(filters.endpoint==='all'?'active':'')+'" data-endpoint="all">All <span class="tab-count">'+logs.length+'</span></div>';
-  Object.keys(endpoints).sort().forEach(function(ep){
+  Object.keys(endpoints).sort().slice(0,ENDPOINT_TAB_CAP).forEach(function(ep){
     var d=endpoints[ep];
     html+='<div class="endpoint-tab '+(filters.endpoint===ep?'active':'')+'" data-endpoint="'+esc(ep)+'">'+esc(ep.split('/')[0])+' / '+esc(ep.split(' / ')[1])+' <span class="tab-count">'+d.total+' ('+d.ok+')</span></div>';
   });
+  var folded=Object.keys(endpoints).length-ENDPOINT_TAB_CAP;
+  if(folded>0)html+='<div class="endpoint-tab" title="the rest of this log">+'+folded+' more</div>';
   el.innerHTML=html;
 
   el.querySelectorAll('.endpoint-tab').forEach(function(tab){
